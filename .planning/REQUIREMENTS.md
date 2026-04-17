@@ -9,11 +9,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Export
 
-- [ ] **EXPO-01**: User can extract a note by LID from NixNote2 SQLite database, including title, content, tags, and timestamps
+- [x] **EXPO-01**: User can extract a note by LID from NixNote2 SQLite database, including title, content, tags, and timestamps
 - [ ] **EXPO-02**: User can extract all inline images from a note by matching ENML `<en-media hash="...">` to resource MD5 hashes in DataStore
 - [ ] **EXPO-03**: User can convert ENML content to clean Markdown preserving headings, lists, links, bold/italic, and code blocks
-- [ ] **EXPO-04**: User can search NixNote2 notes by keyword and get matching note LIDs with titles
-- [ ] **EXPO-05**: User can list all notes in a specific NixNote2 notebook with LIDs and titles
+- [x] **EXPO-04**: User can search NixNote2 notes by keyword and get matching note LIDs with titles
+- [x] **EXPO-05**: User can list all notes in a specific NixNote2 notebook with LIDs and titles
 - [ ] **EXPO-06**: ASCII art, text-based diagrams, and preformatted tables (`+---+`, `| col |`) are preserved as fenced code blocks during ENML-to-Markdown conversion
 
 ### Publishing
@@ -80,11 +80,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| EXPO-01 | Phase 1: Note Extraction | Pending |
+| EXPO-01 | Phase 1: Note Extraction | Complete |
 | EXPO-02 | Phase 2: ENML-to-Markdown Conversion | Pending |
 | EXPO-03 | Phase 2: ENML-to-Markdown Conversion | Pending |
-| EXPO-04 | Phase 1: Note Extraction | Pending |
-| EXPO-05 | Phase 1: Note Extraction | Pending |
+| EXPO-04 | Phase 1: Note Extraction | Complete |
+| EXPO-05 | Phase 1: Note Extraction | Complete |
 | EXPO-06 | Phase 2: ENML-to-Markdown Conversion | Pending |
 | PUBL-01 | Phase 5: CSDN Publishing | Pending |
 | PUBL-02 | Phase 6: Juejin Publishing | Pending |
