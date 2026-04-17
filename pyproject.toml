@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nixnote2-csdn"
+version = "0.1.0"
+description = "Export NixNote2 notes and publish to Chinese tech blogs"
+requires-python = ">=3.12"
+authors = [
+    {name = "Minxi Hou", email = "houminxi@gmail.com"},
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
