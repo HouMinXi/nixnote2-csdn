@@ -1,0 +1,197 @@
+"""Core extraction functions for NixNote2 SQLite database.
+
+All functions accept a sqlite3.Connection as first parameter (from
+open_nixnote_db). This module does NOT import from db.py -- it receives
+an already-opened connection. The read-only enforcement lives in db.py.
+"""
+
+import sqlite3
+from collections import defaultdict
+
+from nixnote2_csdn.models import (
+    NoteData,
+    NoteNotFoundError,
+    NotebookInfo,
+    SearchResult,
+)
+
+
+def get_note_by_lid(conn: sqlite3.Connection, lid: int) -> NoteData:
+    """Extract a note by LID including ENML content, tags, timestamps.
+
+    Uses NoteTable.notebook (text column) for notebook name. notebookLid
+    (FK) is used only to join NotebookModel for stack. Case-insensitive
+    for ASCII per SQLite default collation (Pitfall 9).
+
+    Args:
+        conn: SQLite connection (from open_nixnote_db).
+        lid: Note LID to extract.
+
+    Returns:
+        NoteData with all fields populated.
+
+    Raises:
+        NoteNotFoundError: If the LID does not exist or is deleted.
+    """
+    cur = conn.execute(
+        """
+        SELECT n.lid, n.title, n.notebook, n.tags,
+               n.dateCreated, n.dateUpdated,
+               d.data as enml_content,
+               nb.stack
+        FROM NoteTable n
+        LEFT JOIN DataStore d ON n.lid = d.lid AND d.key = 5002
+        LEFT JOIN NotebookModel nb ON n.notebookLid = nb.lid
+        WHERE n.lid = ?
+          AND n.dateDeleted = 0
+        """,
+        (lid,),
+    )
+    row = cur.fetchone()
+    if row is None:
+        raise NoteNotFoundError(f"Note with LID {lid} not found or deleted")
+
+    tags = []
+    if row["tags"]:
+        tags = [t.strip() for t in row["tags"].split(",") if t.strip()]
+
+    return NoteData(
+        lid=row["lid"],
+        title=row["title"] or "",
+        enml_content=row["enml_content"] or "",
+        tags=tags,
+        notebook=row["notebook"] or "",
+        stack=row["stack"] or "",
+        date_created=row["dateCreated"],
+        date_updated=row["dateUpdated"],
+    )
+
+
+def search_notes(
+    conn: sqlite3.Connection, keyword: str
+) -> list[SearchResult]:
+    """Search notes by keyword using FTS4 SearchIndex.
+
+    Wraps keyword in quotes to prevent FTS4 syntax injection (Pitfall 1).
+    Filters to source='text' to exclude OCR recognition noise (7.8M entries).
+    Excludes deleted notes via NoteTable join.
+    Orphaned SearchIndex entries (122 LIDs not in NoteTable) are filtered
+    by JOIN.
+
+    Args:
+        conn: SQLite connection (from open_nixnote_db).
+        keyword: Search term. Double quotes are stripped for FTS4 safety.
+
+    Returns:
+        List of SearchResult ordered by dateUpdated DESC.
+    """
+    # Sanitize: remove double quotes to prevent FTS4 syntax injection
+    safe_keyword = keyword.replace('"', "").strip()
+    if not safe_keyword:
+        return []
+
+    # Wrap in double quotes for phrase matching
+    fts_query = f'"{safe_keyword}"'
+
+    cur = conn.execute(
+        """
+        SELECT DISTINCT n.lid, n.title, n.notebook
+        FROM SearchIndex si
+        JOIN NoteTable n ON si.lid = n.lid
+        WHERE si.content MATCH ?
+          AND si.source = 'text'
+          AND n.dateDeleted = 0
+        ORDER BY n.dateUpdated DESC
+        """,
+        (fts_query,),
+    )
+    return [
+        SearchResult(
+            lid=r["lid"], title=r["title"], notebook=r["notebook"] or ""
+        )
+        for r in cur.fetchall()
+    ]
+
+
+def list_notebooks(conn: sqlite3.Connection) -> list[NotebookInfo]:
+    """List all notebooks with note counts, grouped by stack.
+
+    Uses NotebookModel VIEW for stack/name hierarchy. LEFT JOIN with
+    NoteTable counts only active (non-deleted) notes per notebook.
+
+    Args:
+        conn: SQLite connection (from open_nixnote_db).
+
+    Returns:
+        List of NotebookInfo ordered by stack then name.
+    """
+    cur = conn.execute(
+        """
+        SELECT nb.lid, nb.stack, nb.name,
+               COUNT(n.lid) as note_count
+        FROM NotebookModel nb
+        LEFT JOIN NoteTable n ON nb.lid = n.notebookLid
+            AND n.dateDeleted = 0
+        GROUP BY nb.lid
+        ORDER BY nb.stack, nb.name
+        """
+    )
+    return [
+        NotebookInfo(
+            lid=r["lid"],
+            stack=r["stack"] or "",
+            name=r["name"],
+            note_count=r["note_count"],
+        )
+        for r in cur.fetchall()
+    ]
+
+
+def list_notes_by_notebook(
+    conn: sqlite3.Connection, notebook_name: str
+) -> list[SearchResult]:
+    """List all active notes in a specific notebook.
+
+    SQLite default collation is case-insensitive for ASCII (Pitfall 9),
+    so 'AI' and 'ai' match the same notebook.
+
+    Args:
+        conn: SQLite connection (from open_nixnote_db).
+        notebook_name: Notebook name to filter by.
+
+    Returns:
+        List of SearchResult ordered by dateUpdated DESC.
+    """
+    cur = conn.execute(
+        """
+        SELECT n.lid, n.title, n.notebook
+        FROM NoteTable n
+        WHERE n.notebook = ?
+          AND n.dateDeleted = 0
+        ORDER BY n.dateUpdated DESC
+        """,
+        (notebook_name,),
+    )
+    return [
+        SearchResult(
+            lid=r["lid"], title=r["title"], notebook=r["notebook"] or ""
+        )
+        for r in cur.fetchall()
+    ]
+
+
+def build_notebook_tree(
+    notebooks: list[NotebookInfo],
+) -> dict[str, list[NotebookInfo]]:
+    """Group notebooks by stack for tree display.
+
+    Returns:
+        dict mapping stack name -> list of notebooks sorted by name.
+        Key "" contains ungrouped (top-level) notebooks.
+    """
+    tree: dict[str, list[NotebookInfo]] = defaultdict(list)
+    for nb in notebooks:
+        tree[nb.stack].append(nb)
+    for stack in tree:
+        tree[stack].sort(key=lambda nb: nb.name)
+    return dict(tree)
