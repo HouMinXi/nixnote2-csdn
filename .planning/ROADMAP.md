@@ -36,7 +36,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans:** 2 plans
 
 Plans:
-- [ ] 01-01-PLAN.md -- Project foundation: package scaffold, data models (D-03), config (D-05), DB connection (ROBU-03), and tests
+- [x] 01-01-PLAN.md -- Project foundation: package scaffold, data models (D-03), config (D-05), DB connection (ROBU-03), and tests
 - [ ] 01-02-PLAN.md -- Extractor functions: get_note_by_lid (EXPO-01), search_notes (EXPO-04, D-01), list_notebooks/list_notes_by_notebook (EXPO-05, D-06), and tests
 
 ### Phase 2: ENML-to-Markdown Conversion

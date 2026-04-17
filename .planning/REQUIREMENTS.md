@@ -40,7 +40,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [ ] **ROBU-01**: CSS selectors for each platform are stored in YAML config files, not hardcoded
 - [ ] **ROBU-02**: Expired login session is detected and user is prompted to re-login manually
-- [ ] **ROBU-03**: NixNote2 SQLite is opened in read-only mode to avoid locking conflicts with running NixNote2
+- [x] **ROBU-03**: NixNote2 SQLite is opened in read-only mode to avoid locking conflicts with running NixNote2
 
 ## v2 Requirements
 
@@ -99,7 +99,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INTF-03 | Phase 8: CLI and Orchestration | Pending |
 | ROBU-01 | Phase 3: Selenium Infrastructure | Pending |
 | ROBU-02 | Phase 3: Selenium Infrastructure | Pending |
-| ROBU-03 | Phase 1: Note Extraction | Pending |
+| ROBU-03 | Phase 1: Note Extraction | Complete |
 
 **Coverage:**
 - v1 requirements: 20 total
