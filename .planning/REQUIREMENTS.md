@@ -80,32 +80,32 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| EXPO-01 | — | Pending |
-| EXPO-02 | — | Pending |
-| EXPO-03 | — | Pending |
-| EXPO-04 | — | Pending |
-| EXPO-05 | — | Pending |
-| EXPO-06 | — | Pending |
-| PUBL-01 | — | Pending |
-| PUBL-02 | — | Pending |
-| PUBL-03 | — | Pending |
-| PUBL-04 | — | Pending |
-| IMGU-01 | — | Pending |
-| IMGU-02 | — | Pending |
-| IMGU-03 | — | Pending |
-| IMGU-04 | — | Pending |
-| INTF-01 | — | Pending |
-| INTF-02 | — | Pending |
-| INTF-03 | — | Pending |
-| ROBU-01 | — | Pending |
-| ROBU-02 | — | Pending |
-| ROBU-03 | — | Pending |
+| EXPO-01 | Phase 1: Note Extraction | Pending |
+| EXPO-02 | Phase 2: ENML-to-Markdown Conversion | Pending |
+| EXPO-03 | Phase 2: ENML-to-Markdown Conversion | Pending |
+| EXPO-04 | Phase 1: Note Extraction | Pending |
+| EXPO-05 | Phase 1: Note Extraction | Pending |
+| EXPO-06 | Phase 2: ENML-to-Markdown Conversion | Pending |
+| PUBL-01 | Phase 5: CSDN Publishing | Pending |
+| PUBL-02 | Phase 6: Juejin Publishing | Pending |
+| PUBL-03 | Phase 7: Zhihu Publishing | Pending |
+| PUBL-04 | Phase 5: CSDN Publishing | Pending |
+| IMGU-01 | Phase 4: CSDN Image Upload | Pending |
+| IMGU-02 | Phase 4: CSDN Image Upload | Pending |
+| IMGU-03 | Phase 4: CSDN Image Upload | Pending |
+| IMGU-04 | Phase 4: CSDN Image Upload | Pending |
+| INTF-01 | Phase 8: CLI and Orchestration | Pending |
+| INTF-02 | Phase 9: Claude Code Skill | Pending |
+| INTF-03 | Phase 8: CLI and Orchestration | Pending |
+| ROBU-01 | Phase 3: Selenium Infrastructure | Pending |
+| ROBU-02 | Phase 3: Selenium Infrastructure | Pending |
+| ROBU-03 | Phase 1: Note Extraction | Pending |
 
 **Coverage:**
 - v1 requirements: 20 total
-- Mapped to phases: 0
-- Unmapped: 20 ⚠️
+- Mapped to phases: 20
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-04-17*
-*Last updated: 2026-04-17 after initial definition*
+*Last updated: 2026-04-17 after roadmap creation*
