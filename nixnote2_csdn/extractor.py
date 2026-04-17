@@ -85,13 +85,21 @@ def search_notes(
     Returns:
         List of SearchResult ordered by dateUpdated DESC.
     """
-    # Sanitize: remove double quotes to prevent FTS4 syntax injection
-    safe_keyword = keyword.replace('"', "").strip()
+    # Sanitize: strip " and * to prevent FTS4 syntax injection.
+    # We add our own * for prefix matching below.
+    safe_keyword = keyword.replace('"', "").replace("*", "").strip()
     if not safe_keyword:
         return []
 
-    # Wrap in double quotes for phrase matching
-    fts_query = f'"{safe_keyword}"'
+    if " " in safe_keyword:
+        # Multi-word phrase: exact match only. Adding prefix to multi-word
+        # queries would expose FTS4 operators in the unquoted suffix part.
+        fts_query = f'"{safe_keyword}"'
+    else:
+        # Single token: exact match OR prefix match.
+        # "python" matches the token "python"; python* matches "python3",
+        # "python3-pip" (tokenized to "python3" + "pip" by FTS4 simple tokenizer).
+        fts_query = f'"{safe_keyword}" OR {safe_keyword}*'
 
     cur = conn.execute(
         """

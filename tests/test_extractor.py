@@ -135,6 +135,27 @@ class TestSearchNotes:
         results = search_notes(in_memory_db, '"""')
         assert results == []
 
+    def test_search_prefix_match(self, in_memory_db):
+        """Searching 'python' also finds notes containing 'python3' or 'python3-pip'.
+
+        FTS4 simple tokenizer splits on hyphens, so 'python3-pip' becomes
+        tokens ['python3', 'pip']. The query 'python*' prefix-matches 'python3'.
+        """
+        in_memory_db.execute(
+            "INSERT INTO NoteTable VALUES "
+            "(30, 'runtest deps', 'linux_net', 100, NULL, "
+            "1700000000000.0, 1700000000000.0, 0)"
+        )
+        in_memory_db.execute(
+            "INSERT INTO SearchIndex VALUES "
+            "(30, 'python3-pip rpmdevtools grubby', 'text', 100)"
+        )
+        in_memory_db.commit()
+
+        results = search_notes(in_memory_db, "python")
+        lids = [r.lid for r in results]
+        assert 30 in lids, "prefix match 'python*' should find note with 'python3-pip'"
+
     def test_search_excludes_deleted(self, in_memory_db):
         """Deleted note LID=4 has SearchIndex entry but must not appear."""
         results = search_notes(in_memory_db, "deleted")
