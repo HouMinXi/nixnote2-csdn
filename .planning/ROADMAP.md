@@ -33,14 +33,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. User can search notes by keyword and get a list of matching LIDs with titles
   3. User can list all notes in a specific notebook with LIDs and titles
   4. NixNote2 desktop app remains functional while the tool reads from its database (no locking)
-**Plans**: TBD
+**Plans:** 2 plans
 
 Plans:
-- [ ] 01-01: TBD
-- [ ] 01-02: TBD
-- [ ] 01-03: TBD
-- [ ] 01-04: TBD
-- [ ] 01-05: TBD
+- [ ] 01-01-PLAN.md -- Project foundation: package scaffold, data models (D-03), config (D-05), DB connection (ROBU-03), and tests
+- [ ] 01-02-PLAN.md -- Extractor functions: get_note_by_lid (EXPO-01), search_notes (EXPO-04, D-01), list_notebooks/list_notes_by_notebook (EXPO-05, D-06), and tests
 
 ### Phase 2: ENML-to-Markdown Conversion
 **Goal**: User gets clean Markdown output from any NixNote2 note with all images referenced and edge cases preserved
@@ -186,7 +183,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Note Extraction | 0/5 | Not started | - |
+| 1. Note Extraction | 0/2 | Planning complete | - |
 | 2. ENML-to-Markdown Conversion | 0/5 | Not started | - |
 | 3. Selenium Infrastructure | 0/5 | Not started | - |
 | 4. CSDN Image Upload | 0/6 | Not started | - |
