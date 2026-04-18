@@ -14,6 +14,7 @@ platforms:
     login_indicator: "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]"
     title_input: "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]"
     content_area: "//div[@class='editor']//div[@class='cledit-section']"
+    image_upload_input: "//div[contains(@class,'toolbar')]//input[@type='file']"  # TBD: confirm via live DOM inspection (Wave 0)
     publish_btn: "//button[contains(@class,'btn-publish') and contains(text(),'发布文章')]"
   juejin:
     site: "https://juejin.cn/editor/drafts/new"
