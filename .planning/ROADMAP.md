@@ -180,7 +180,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 |-------|----------------|--------|-----------|
 | 1. Note Extraction | 0/2 | Planning complete | - |
 | 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
-| 3. Selenium Infrastructure | 3/3 | Complete   | 2026-04-18 |
+| 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
 | 4. CSDN Image Upload | 0/6 | Not started | - |
 | 5. CSDN Publishing | 0/5 | Not started | - |
 | 6. Juejin Publishing | 0/5 | Not started | - |
