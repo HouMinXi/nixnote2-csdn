@@ -142,6 +142,7 @@ class TestSearchNotes:
         It should behave the same as 'python'.
         """
         results_plain = search_notes(in_memory_db, "python")
+        assert results_plain, "baseline search for 'python' must return results (FTS4 fixture issue if empty)"
         results_hyphen = search_notes(in_memory_db, "-python")
         # Both must return the same set of LIDs
         assert {r.lid for r in results_plain} == {r.lid for r in results_hyphen}

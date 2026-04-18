@@ -5,8 +5,11 @@ open_nixnote_db). This module does NOT import from db.py -- it receives
 an already-opened connection. The read-only enforcement lives in db.py.
 """
 
+import logging
 import sqlite3
 from collections import defaultdict
+
+_log = logging.getLogger(__name__)
 
 from nixnote2_csdn.models import (
     NoteData,
@@ -84,7 +87,10 @@ def search_notes(
 
     Args:
         conn: SQLite connection (from open_nixnote_db).
-        keyword: Search term.
+        keyword: Search term. Leading/trailing whitespace is normalized by
+            `.strip()`; internal whitespace is treated as a phrase separator
+            by FTS4 (multi-word path). Tabs and newlines are treated the same
+            as spaces.
 
     Returns:
         List of SearchResult ordered by dateUpdated DESC.
@@ -124,7 +130,8 @@ def search_notes(
             )
             for r in cur.fetchall()
         ]
-    except sqlite3.OperationalError:
+    except sqlite3.OperationalError as exc:
+        _log.debug("FTS4 query failed (keyword=%r, query=%r): %s", keyword, fts_query, exc)
         return []
 
 
