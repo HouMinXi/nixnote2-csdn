@@ -137,6 +137,16 @@ ENML_NON_IMAGE_MEDIA = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Resource test constants (module-level so test_resources.py can import them)
+# ---------------------------------------------------------------------------
+
+SAMPLE_HASH_1 = "a1b2c3d4e5f60718293a4b5c6d7e8f90"  # lid=200, image/png, has BLOB
+SAMPLE_HASH_2 = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"  # lid=201, image/jpeg, filesystem only
+SAMPLE_PNG_BLOB = b'\x89PNG\r\n\x1a\n' + b'\x00' * 50   # minimal PNG header bytes
+SAMPLE_JPEG_BLOB = b'\xff\xd8\xff\xe0' + b'\x00' * 50  # minimal JPEG header bytes
+
+
 def skip_if_no_fts4():
     """Skip the current test if FTS4 is not available in this SQLite build."""
     if not _fts4_available:
@@ -300,10 +310,6 @@ def in_memory_db():
 
     # Step i: Insert resource DataStore rows for Phase 2 resource tests
     # Resource lid=200: PNG image with both hash and BLOB
-    SAMPLE_HASH_1 = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
-    SAMPLE_HASH_2 = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
-    SAMPLE_PNG_BLOB = b'\x89PNG\r\n\x1a\n' + b'\x00' * 50  # minimal PNG header
-    SAMPLE_JPEG_BLOB = b'\xff\xd8\xff\xe0' + b'\x00' * 50  # minimal JPEG header
 
     # Resource lid=200: hash=SAMPLE_HASH_1, mime=image/png, has BLOB
     conn.execute("INSERT INTO DataStore VALUES (200, 6003, ?)", (SAMPLE_HASH_1.encode(),))
