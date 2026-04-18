@@ -18,6 +18,8 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ Read-only SQLite access (no GUI locking during concurrent reads) — Phase 1
 - ✓ Convert ENML content to Markdown (lxml + markdownify, pure function, 40 tests) — Phase 2
 - ✓ Extract inline images from NixNote2 SQLite resource store, preserve ASCII art as fenced code — Phase 2
+- ✓ CSS selectors stored in YAML config, never hardcoded in Python (ROBU-01) — Phase 3
+- ✓ Expired login session detected before publish, user prompted to re-login (ROBU-02) — Phase 3
 
 ### Active
 - [ ] Upload local images to CSDN CDN via Selenium browser automation
@@ -82,4 +84,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-18 after Phase 2 completion*
+*Last updated: 2026-04-18 after Phase 3 completion*
