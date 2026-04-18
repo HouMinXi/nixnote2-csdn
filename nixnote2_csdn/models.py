@@ -108,6 +108,12 @@ class NotLoggedInError(Exception):
 class BrowserConfig:
     """Validated browser configuration extracted from config.yaml (D-01b).
 
+    Field names match config.yaml browser section keys exactly to support
+    validation in load_config() via BrowserConfig(**config["browser"]).
+
+    Any missing or extra key in the browser section surfaces immediately as
+    a TypeError with a clear field name — fail-fast schema validation.
+
     service_location: empty string means Selenium Manager auto-detects ChromeDriver.
     stealth_js_path: empty string means skip stealth.js injection (D-05b).
     """
