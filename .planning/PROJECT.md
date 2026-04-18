@@ -16,11 +16,10 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ Search notes by keyword via FTS4 (prefix match: "python" finds "python3", "python3-pip") — Phase 1
 - ✓ List notes by notebook with nested stack hierarchy (201 notebooks, 27 stacks) — Phase 1
 - ✓ Read-only SQLite access (no GUI locking during concurrent reads) — Phase 1
+- ✓ Convert ENML content to Markdown (lxml + markdownify, pure function, 40 tests) — Phase 2
+- ✓ Extract inline images from NixNote2 SQLite resource store, preserve ASCII art as fenced code — Phase 2
 
 ### Active
-
-- [ ] Convert ENML content to Markdown (lxml + markdownify, direct from SQLite — no YARLE)
-- [ ] Extract inline images from NixNote2 SQLite resource store, preserve ASCII art as fenced code
 - [ ] Upload local images to CSDN CDN via Selenium browser automation
 - [ ] Publish Markdown article to CSDN with images replaced by CDN URLs
 - [ ] Support draft mode (publish as draft, manual confirmation before final publish)
@@ -83,4 +82,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-18 after Phase 1 completion*
+*Last updated: 2026-04-18 after Phase 2 completion*
