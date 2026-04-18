@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: verifying
-stopped_at: Re-executed 03-01-PLAN.md with cross-AI review fix (BrowserConfig docstring)
-last_updated: "2026-04-18T12:04:10.410Z"
+stopped_at: Re-executed 03-03-PLAN.md with cross-AI review fixes (TimeoutException narrowing, shutil.rmtree cleanup, page-load-timeout, navigation warning, service_location parity, stealth CDP doc, find Phase 4 doc)
+last_updated: "2026-04-18T12:35:00Z"
 last_activity: 2026-04-18
 progress:
   total_phases: 9
@@ -91,6 +91,10 @@ Recent decisions affecting current work:
 - [Phase 03-selenium-infrastructure]: check_login() returns bool, never raises NotLoggedInError — caller decides whether to raise (D-03c)
 - [Phase 03-selenium-infrastructure]: find() selector always from caller (config dict) — zero XPath literals in browser.py Python source (ROBU-01)
 - [Phase 03-selenium-infrastructure]: BrowserConfig docstring explicitly documents load_config() validation role — field names map 1:1 to config.yaml browser section keys so BrowserConfig(**browser_dict) gives fail-fast schema validation with clear TypeError field names
+- [Phase 03-selenium-infrastructure]: check_login() catches only TimeoutException (not bare Exception) — WebDriverException and other real failures propagate to caller instead of silently returning False (review fix)
+- [Phase 03-selenium-infrastructure]: open_browser() shutil.rmtree(tmp_profile, ignore_errors=True) in finally for launch mode — prevents temp profile accumulation; attach mode still does not call driver.quit() (review fix)
+- [Phase 03-selenium-infrastructure]: check_login() driver.set_page_load_timeout(15) before driver.get() — caps 300s default page-load hang (review fix)
+- [Phase 03-selenium-infrastructure]: stealth.js except narrowed to (FileNotFoundError, OSError) — CDP Page.addScriptToEvaluateOnNewDocument alternative documented in comment for Phase 4+ (review fix)
 
 ### Pending Todos
 
@@ -111,6 +115,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-18T12:04:03.942Z
-Stopped at: Re-executed 03-01-PLAN.md with cross-AI review fix (BrowserConfig docstring)
+Last session: 2026-04-18T12:35:00Z
+Stopped at: Re-executed 03-03-PLAN.md with cross-AI review fixes (7 fixes from both reviewers + 2 new tests; 132 tests passing)
 Resume file: None
