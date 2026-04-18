@@ -88,9 +88,9 @@ def search_notes(
     Args:
         conn: SQLite connection (from open_nixnote_db).
         keyword: Search term. Leading/trailing whitespace is normalized by
-            `.strip()`; internal whitespace is treated as a phrase separator
-            by FTS4 (multi-word path). Tabs and newlines are treated the same
-            as spaces.
+            `.strip()`. Only ASCII space (U+0020) triggers phrase-only match;
+            tabs and newlines go to the single-token path (FTS4 tokenizes them
+            identically to spaces, so results are equivalent).
 
     Returns:
         List of SearchResult ordered by dateUpdated DESC.
