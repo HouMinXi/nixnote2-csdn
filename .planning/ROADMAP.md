@@ -61,14 +61,12 @@ Plans:
   1. Platform CSS selectors are loaded from YAML config files and never appear hardcoded in Python source
   2. Expired login sessions are detected before publishing attempts, and user is prompted to re-login manually
   3. WebDriver launches with anti-detection measures (stealth.js) and attaches to an existing Chrome debug session
-**Plans**: TBD
+**Plans:** 3 plans
 
 Plans:
-- [ ] 03-01: TBD
-- [ ] 03-02: TBD
-- [ ] 03-03: TBD
-- [ ] 03-04: TBD
-- [ ] 03-05: TBD
+- [ ] 03-01-PLAN.md -- Foundations: NotLoggedInError + BrowserConfig in models.py, browser optional-dep in pyproject.toml, config.yaml.example, .gitignore entry (ROBU-01, ROBU-02)
+- [ ] 03-02-PLAN.md -- Config extension: load_config() in config.py with three-tier precedence, load_config tests in test_config.py (ROBU-01)
+- [ ] 03-03-PLAN.md -- Browser module: browser.py with open_browser/check_login/find/_create_driver and tests/test_browser.py with 9 unit tests (ROBU-01, ROBU-02)
 
 ### Phase 4: CSDN Image Upload
 **Goal**: User's local images are reliably uploaded to CSDN's CDN and Markdown references are rewritten with CDN URLs
@@ -182,7 +180,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 |-------|----------------|--------|-----------|
 | 1. Note Extraction | 0/2 | Planning complete | - |
 | 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
-| 3. Selenium Infrastructure | 0/5 | Not started | - |
+| 3. Selenium Infrastructure | 0/3 | Planning complete | - |
 | 4. CSDN Image Upload | 0/6 | Not started | - |
 | 5. CSDN Publishing | 0/5 | Not started | - |
 | 6. Juejin Publishing | 0/5 | Not started | - |
