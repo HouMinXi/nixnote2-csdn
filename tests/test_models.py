@@ -1,6 +1,10 @@
 """Tests for NixNote2 data models."""
 
+import pytest
+
 from nixnote2_csdn.models import (
+    BrowserConfig,
+    NotLoggedInError,
     NoteData,
     NoteNotFoundError,
     NotebookInfo,
@@ -59,3 +63,98 @@ def test_note_not_found_error():
         raise NoteNotFoundError("Note 999 not found")
     except NoteNotFoundError as e:
         assert "999" in str(e)
+
+
+# ---------------------------------------------------------------------------
+# NotLoggedInError tests
+# ---------------------------------------------------------------------------
+
+
+def test_not_logged_in_error_is_exception():
+    """NotLoggedInError is a subclass of Exception."""
+    assert issubclass(NotLoggedInError, Exception)
+
+
+def test_not_logged_in_error_stores_platform():
+    """NotLoggedInError stores the platform name as an attribute."""
+    err = NotLoggedInError("csdn")
+    assert err.platform == "csdn"
+
+
+def test_not_logged_in_error_message_contains_platform():
+    """NotLoggedInError message contains the platform name."""
+    err = NotLoggedInError("csdn")
+    assert "csdn" in str(err)
+
+
+def test_not_logged_in_error_message_contains_chrome_launch_command():
+    """NotLoggedInError message contains the Chrome remote-debugging launch command."""
+    err = NotLoggedInError("csdn")
+    msg = str(err)
+    assert "google-chrome --remote-debugging-port=9222" in msg
+    assert "--user-data-dir=/tmp/chrome-debug" in msg
+
+
+def test_not_logged_in_error_message_contains_open_chrome():
+    """NotLoggedInError message instructs user to open Chrome."""
+    err = NotLoggedInError("csdn")
+    assert "Open Chrome" in str(err)
+
+
+def test_not_logged_in_error_different_platform():
+    """NotLoggedInError works for juejin platform too."""
+    err = NotLoggedInError("juejin")
+    assert err.platform == "juejin"
+    assert "juejin" in str(err)
+    assert "google-chrome --remote-debugging-port=9222" in str(err)
+
+
+def test_not_logged_in_error_can_be_raised_and_caught():
+    """NotLoggedInError can be raised and caught normally."""
+    with pytest.raises(NotLoggedInError) as exc_info:
+        raise NotLoggedInError("csdn")
+    assert exc_info.value.platform == "csdn"
+
+
+# ---------------------------------------------------------------------------
+# BrowserConfig tests
+# ---------------------------------------------------------------------------
+
+
+def test_browser_config_is_dataclass():
+    """BrowserConfig has __dataclass_fields__ (is a dataclass)."""
+    assert hasattr(BrowserConfig, "__dataclass_fields__")
+
+
+def test_browser_config_instantiation_attach_mode():
+    """BrowserConfig can be instantiated with all required fields."""
+    cfg = BrowserConfig(
+        mode="attach",
+        debugger_address="127.0.0.1:9222",
+        service_location="",
+        stealth_js_path="",
+    )
+    assert cfg.mode == "attach"
+    assert cfg.debugger_address == "127.0.0.1:9222"
+    assert cfg.service_location == ""
+    assert cfg.stealth_js_path == ""
+
+
+def test_browser_config_instantiation_launch_mode():
+    """BrowserConfig can be instantiated with launch mode and non-empty paths."""
+    cfg = BrowserConfig(
+        mode="launch",
+        debugger_address="127.0.0.1:9333",
+        service_location="/usr/bin/chromedriver",
+        stealth_js_path="/home/user/stealth.js",
+    )
+    assert cfg.mode == "launch"
+    assert cfg.debugger_address == "127.0.0.1:9333"
+    assert cfg.service_location == "/usr/bin/chromedriver"
+    assert cfg.stealth_js_path == "/home/user/stealth.js"
+
+
+def test_browser_config_has_four_fields():
+    """BrowserConfig has exactly four fields: mode, debugger_address, service_location, stealth_js_path."""
+    fields = set(BrowserConfig.__dataclass_fields__.keys())
+    assert fields == {"mode", "debugger_address", "service_location", "stealth_js_path"}
