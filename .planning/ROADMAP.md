@@ -51,7 +51,7 @@ Plans:
 
 Plans:
 - [x] 02-01-PLAN.md -- Data models (ImageStub, MarkdownResult, EnmlConversionError), test fixtures, and ENML-to-Markdown converter with custom en-media/font/pre handlers (EXPO-03, EXPO-06)
-- [ ] 02-02-PLAN.md -- Resource extraction from DataStore + dba/ filesystem, image materialization, package exports (EXPO-02)
+- [x] 02-02-PLAN.md -- Resource extraction from DataStore + dba/ filesystem, image materialization, package exports (EXPO-02)
 
 ### Phase 3: Selenium Infrastructure
 **Goal**: All browser automation shares a stable, configurable foundation with maintainable selectors and session handling

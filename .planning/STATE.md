@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Completed 02-enml-to-markdown 02-01-PLAN.md
-last_updated: "2026-04-18T09:20:27.578Z"
+status: verifying
+stopped_at: Completed 02-enml-to-markdown 02-02-PLAN.md
+last_updated: "2026-04-18T09:28:35.260Z"
 last_activity: 2026-04-18
 progress:
   total_phases: 9
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 4
-  completed_plans: 3
-  percent: 75
+  completed_plans: 4
+  percent: 100
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-04-17)
 
 Phase: 2 (enml-to-markdown) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-04-18
 
 Progress: [..........] 0%
@@ -55,6 +55,7 @@ Progress: [..........] 0%
 | Phase 01 P01 | 9min | 2 tasks | 11 files |
 | Phase 01 P02 | 5min | 2 tasks | 3 files |
 | Phase 02-enml-to-markdown P01 | 8min | 2 tasks | 4 files |
+| Phase 02-enml-to-markdown P02 | 4min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,9 @@ Recent decisions affecting current work:
 - [Phase 02-enml-to-markdown]: mime_to_ext() shared at converter.py module level so resources.py imports single source of truth for MIME-to-extension mapping
 - [Phase 02-enml-to-markdown]: Empty en-note returns empty MarkdownResult (not EnmlConversionError) -- legitimate empty notes should not crash pipeline
 - [Phase 02-enml-to-markdown]: Non-image MIME types (PDF/audio) produce link [text]() syntax not broken image ![text]() syntax in converted Markdown
+- [Phase 02-enml-to-markdown]: Filesystem raw MIME extension tried before normalized (201.jpeg before 201.jpg) -- fixes 1,504 file-only resources missed by early normalization
+- [Phase 02-enml-to-markdown]: Hash validation in materialize_images uses ^[0-9a-f]{32}$ regex before any file path construction (T-02-04 path traversal mitigation)
+- [Phase 02-enml-to-markdown]: EnmlConverter not in __init__.__all__ (implementation detail; users call convert_enml() not the class directly)
 
 ### Pending Todos
 
@@ -92,6 +96,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-18T09:20:27.575Z
-Stopped at: Completed 02-enml-to-markdown 02-01-PLAN.md
+Last session: 2026-04-18T09:28:35.257Z
+Stopped at: Completed 02-enml-to-markdown 02-02-PLAN.md
 Resume file: None
