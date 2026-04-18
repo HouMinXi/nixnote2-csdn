@@ -1,7 +1,7 @@
 """Tests for CSDN CDN image upload via Selenium (IMGU-01..04).
 
 Wave 0 DOM inspection findings (2026-04-18, confirmed live):
-  content_area selector:  .cledit-section  (CSS, not XPath)
+  content_area selector:  //div[contains(@class,'cledit-section')]  (XPath — find() uses By.XPATH)
   content_area attribute: get_attribute('innerText')  — el.value is undefined
   CDN domain:             i-blog.csdnimg.cn  (NOT img-blog.csdnimg.cn)
   CSDN insert format:     ![在这里插入图片描述](https://i-blog.csdnimg.cn/direct/HASH.png#pic_center)
