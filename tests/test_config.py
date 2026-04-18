@@ -60,7 +60,7 @@ def test_load_config_default(monkeypatch):
     monkeypatch.delenv("NIXNOTE2_CSDN_CONFIG", raising=False)
     yaml_content = "browser:\n  mode: attach\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch("builtins.open", mock_open(read_data=yaml_content)):
+         patch.object(Path, "open", mock_open(read_data=yaml_content)):
         result = load_config()
     assert result == {"browser": {"mode": "attach"}}
 
@@ -71,7 +71,7 @@ def test_load_config_env_override(monkeypatch):
     monkeypatch.setenv("NIXNOTE2_CSDN_CONFIG", env_path)
     yaml_content = "browser:\n  mode: launch\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch("builtins.open", mock_open(read_data=yaml_content)):
+         patch.object(Path, "open", mock_open(read_data=yaml_content)):
         result = load_config()
     assert result == {"browser": {"mode": "launch"}}
 
@@ -82,7 +82,7 @@ def test_load_config_cli_override(monkeypatch):
     cli_path = "/opt/custom.yaml"
     yaml_content = "browser:\n  mode: attach\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch("builtins.open", mock_open(read_data=yaml_content)):
+         patch.object(Path, "open", mock_open(read_data=yaml_content)):
         result = load_config(cli_config=cli_path)
     assert result == {"browser": {"mode": "attach"}}
 
@@ -93,7 +93,7 @@ def test_load_config_cli_beats_env(monkeypatch):
     cli_path = "/cli/config.yaml"
     yaml_content = "browser:\n  mode: attach\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch("builtins.open", mock_open(read_data=yaml_content)):
+         patch.object(Path, "open", mock_open(read_data=yaml_content)):
         result = load_config(cli_config=cli_path)
     assert result == {"browser": {"mode": "attach"}}
 

@@ -1,9 +1,12 @@
-"""Database path resolution with CLI > env > default precedence (D-05)."""
+"""Config resolution: DB path (D-05) and browser config (D-01c)."""
 
 import os
 from pathlib import Path
 
+import yaml
+
 DEFAULT_DB_PATH = Path.home() / ".local/share/nixnote2/db-2/nixnote.db"
+DEFAULT_CONFIG_PATH = Path(__file__).parent / "config.yaml"
 
 
 def resolve_db_path(cli_db: str | None = None) -> Path:
@@ -33,3 +36,34 @@ def resolve_db_path(cli_db: str | None = None) -> Path:
             f"Set NIXNOTE2_DB env var or use --db flag."
         )
     return path
+
+
+def load_config(cli_config: str | None = None) -> dict:
+    """Load config.yaml for browser and platform selector configuration.
+
+    Precedence: cli_config arg > NIXNOTE2_CSDN_CONFIG env var > default path.
+
+    Args:
+        cli_config: Config path from CLI --config flag (string, not Path).
+
+    Returns:
+        Parsed dict from config.yaml.
+
+    Raises:
+        FileNotFoundError: Config file not found at resolved path.
+        yaml.YAMLError: Config file is malformed YAML.
+    """
+    if cli_config:
+        path = Path(cli_config)
+    elif env_cfg := os.environ.get("NIXNOTE2_CSDN_CONFIG"):
+        path = Path(env_cfg)
+    else:
+        path = DEFAULT_CONFIG_PATH
+
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Config not found at {path}. "
+            f"Copy nixnote2_csdn/config.yaml.example to {path} and edit it."
+        )
+    with path.open(encoding="utf-8") as f:
+        return yaml.safe_load(f)
