@@ -68,6 +68,22 @@ class MarkdownResult:
     image_stubs: list[ImageStub] = field(default_factory=list)
 
 
+@dataclass
+class UploadResult:
+    """Result of upload_images() — CDN URL map and list of failed stubs.
+
+    replacements: maps each ImageStub.md_ref to its bare CDN URL string.
+        Key:   '![alt](images/hash.ext)'  (the full Markdown reference)
+        Value: 'https://img-blog.csdnimg.cn/...'  (bare CDN URL, no Markdown)
+    failed: stubs that exhausted all retries with no CDN URL obtained.
+        Callers should log or display these; md_ref in original Markdown
+        is kept as-is (local path retained).
+    """
+
+    replacements: dict[str, str] = field(default_factory=dict)
+    failed: list[ImageStub] = field(default_factory=list)
+
+
 class NoteNotFoundError(Exception):
     """Raised when a note LID does not exist or is deleted."""
 
