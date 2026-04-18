@@ -77,15 +77,11 @@ Plans:
   2. Markdown image references (`![](local_path)`) are replaced with the corresponding CDN URLs in the output
   3. A transiently failing image upload is retried up to 3 times before being reported as failed
   4. User sees progress output during upload (e.g., "Uploading image 3/7...")
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 04-01: TBD
-- [ ] 04-02: TBD
-- [ ] 04-03: TBD
-- [ ] 04-04: TBD
-- [ ] 04-05: TBD
-- [ ] 04-06: TBD
+- [ ] 04-01-PLAN.md -- Wave 0 gate: UploadResult in models.py, TDD RED test stubs (11 tests), config.yaml.example image_upload_input key, live DOM inspection checkpoint (IMGU-01, IMGU-02, IMGU-03, IMGU-04)
+- [ ] 04-02-PLAN.md -- Wave 1 implementation: csdn_uploader.py with upload_images(), apply_cdn_urls(), retry logic, CDN URL predicate; turn 11 tests GREEN; three-cycle review (IMGU-01, IMGU-02, IMGU-03, IMGU-04)
 
 ### Phase 5: CSDN Publishing
 **Goal**: User can publish a NixNote2 note to CSDN as a draft with all inline images intact on CSDN's CDN
@@ -181,7 +177,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 1. Note Extraction | 0/2 | Planning complete | - |
 | 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
-| 4. CSDN Image Upload | 0/6 | Not started | - |
+| 4. CSDN Image Upload | 0/2 | Planning complete | - |
 | 5. CSDN Publishing | 0/5 | Not started | - |
 | 6. Juejin Publishing | 0/5 | Not started | - |
 | 7. Zhihu Publishing | 0/5 | Not started | - |
