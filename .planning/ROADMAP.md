@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Note Extraction** - Read notes from NixNote2 SQLite with search and listing
 - [x] **Phase 2: ENML-to-Markdown Conversion** - Convert ENML content to Markdown with image resolution and edge cases (completed 2026-04-18)
-- [ ] **Phase 3: Selenium Infrastructure** - WebDriver setup, selector config, and session management shared by all platforms
+- [x] **Phase 3: Selenium Infrastructure** - WebDriver setup, selector config, and session management shared by all platforms (completed 2026-04-18)
 - [ ] **Phase 4: CSDN Image Upload** - Upload inline images to CSDN CDN with retry and progress reporting
 - [ ] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode
 - [ ] **Phase 6: Juejin Publishing** - Publish articles to Juejin with platform-specific image upload
@@ -61,12 +61,12 @@ Plans:
   1. Platform CSS selectors are loaded from YAML config files and never appear hardcoded in Python source
   2. Expired login sessions are detected before publishing attempts, and user is prompted to re-login manually
   3. WebDriver launches with anti-detection measures (stealth.js) and attaches to an existing Chrome debug session
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [x] 03-01-PLAN.md -- Foundations: NotLoggedInError + BrowserConfig in models.py, browser optional-dep in pyproject.toml, config.yaml.example, .gitignore entry (ROBU-01, ROBU-02)
 - [x] 03-02-PLAN.md -- Config extension: load_config() in config.py with three-tier precedence, load_config tests in test_config.py (ROBU-01)
-- [ ] 03-03-PLAN.md -- Browser module: browser.py with open_browser/check_login/find/_create_driver and tests/test_browser.py with 9 unit tests (ROBU-01, ROBU-02)
+- [x] 03-03-PLAN.md -- Browser module: browser.py with open_browser/check_login/find/_create_driver and tests/test_browser.py with 9 unit tests (ROBU-01, ROBU-02)
 
 ### Phase 4: CSDN Image Upload
 **Goal**: User's local images are reliably uploaded to CSDN's CDN and Markdown references are rewritten with CDN URLs
@@ -180,7 +180,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 |-------|----------------|--------|-----------|
 | 1. Note Extraction | 0/2 | Planning complete | - |
 | 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
-| 3. Selenium Infrastructure | 2/3 | In Progress|  |
+| 3. Selenium Infrastructure | 3/3 | Complete   | 2026-04-18 |
 | 4. CSDN Image Upload | 0/6 | Not started | - |
 | 5. CSDN Publishing | 0/5 | Not started | - |
 | 6. Juejin Publishing | 0/5 | Not started | - |
