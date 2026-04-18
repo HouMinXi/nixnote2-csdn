@@ -543,21 +543,16 @@ needed, which is exactly the point of ROBU-01.
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Selenium Manager vs explicit service_location — which should be the default in config.yaml.example?**
-   - What we know: Selenium Manager (4.6+) auto-downloads correct ChromeDriver; no chromedriver binary found on this machine.
-   - What's unclear: Whether the user has chromedriver installed or expects to set `service_location`.
-   - Recommendation: Default `service_location: ""` (Selenium Manager). Document in config.yaml.example comment. Planner discretion — matches CONTEXT.md "Claude's Discretion."
+   - RESOLVED: Default `service_location: ""` (Selenium Manager auto-downloads ChromeDriver). Documented in config.yaml.example comment. Applied in Plan 03-01 Task 2.
 
 2. **Tab lifecycle after publish — close tab or leave open?**
-   - What we know: `csdn_publisher()` opens a new tab (`driver.switch_to.new_window('tab')`) and does not close it. Upstream leaves tabs open.
-   - What's unclear: Whether Phase 4 caller should close the tab after publish.
-   - Recommendation: Leave tab management to the publisher functions (Phases 4+). Phase 3 infrastructure does not manage tabs. Document this as a Phase 3 non-responsibility. Planner discretion per CONTEXT.md.
+   - RESOLVED: Leave tab management to publisher functions (Phases 4+). Phase 3 infrastructure does not manage tabs. Applied in Plan 03-03 scope boundary.
 
 3. **load_config() placement — in config.py or browser.py?**
-   - What we know: `config.py` currently handles only DB path resolution. Browser config is a separate concern.
-   - Recommendation: Add `load_config()` to `config.py` alongside `resolve_db_path()` — both are config resolution functions. `browser.py` imports `load_config` from `config.py`. Keeps `browser.py` focused on WebDriver operations only.
+   - RESOLVED: Added `load_config()` to `config.py` alongside `resolve_db_path()`. `browser.py` imports it from `config.py`. Applied in Plan 03-02 Task 1.
 
 ---
 
