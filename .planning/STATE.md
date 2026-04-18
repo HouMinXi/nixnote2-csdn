@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-04-18T09:08:07.519Z"
-last_activity: 2026-04-18 -- Phase 2 planning complete
+stopped_at: Completed 02-enml-to-markdown 02-01-PLAN.md
+last_updated: "2026-04-18T09:20:27.578Z"
+last_activity: 2026-04-18
 progress:
   total_phases: 9
   completed_phases: 1
   total_plans: 4
-  completed_plans: 2
-  percent: 50
+  completed_plans: 3
+  percent: 75
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** One command turns a NixNote2 note into a published blog post with all images intact on the platform's CDN
-**Current focus:** Phase 01 — Note Extraction
+**Current focus:** Phase 2 — enml-to-markdown
 
 ## Current Position
 
-Phase: 2
-Plan: Not started
+Phase: 2 (enml-to-markdown) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-04-18 -- Phase 2 planning complete
+Last activity: 2026-04-18
 
 Progress: [..........] 0%
 
@@ -54,6 +54,7 @@ Progress: [..........] 0%
 *Updated after each plan completion*
 | Phase 01 P01 | 9min | 2 tasks | 11 files |
 | Phase 01 P02 | 5min | 2 tasks | 3 files |
+| Phase 02-enml-to-markdown P01 | 8min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -68,6 +69,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Used Python 3.14 with pytest 9.0.3 for test infrastructure (system default, supports str|None union syntax)
 - [Phase 01]: Extractor receives sqlite3.Connection, does not import db.py (separation of concerns)
 - [Phase 01]: FTS4 search sanitizes by stripping double quotes then wrapping in quotes for phrase match
+- [Phase 02-enml-to-markdown]: mime_to_ext() shared at converter.py module level so resources.py imports single source of truth for MIME-to-extension mapping
+- [Phase 02-enml-to-markdown]: Empty en-note returns empty MarkdownResult (not EnmlConversionError) -- legitimate empty notes should not crash pipeline
+- [Phase 02-enml-to-markdown]: Non-image MIME types (PDF/audio) produce link [text]() syntax not broken image ![text]() syntax in converted Markdown
 
 ### Pending Todos
 
@@ -88,6 +92,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-18T03:03:21.233Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-enml-to-markdown/02-CONTEXT.md
+Last session: 2026-04-18T09:20:27.575Z
+Stopped at: Completed 02-enml-to-markdown 02-01-PLAN.md
+Resume file: None

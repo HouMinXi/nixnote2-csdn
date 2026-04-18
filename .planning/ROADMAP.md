@@ -47,10 +47,10 @@ Plans:
   1. User gets Markdown output that preserves headings, lists, links, bold/italic, and code blocks from the original ENML
   2. Every `<en-media hash="...">` in the ENML produces a corresponding `![](local_path)` in the Markdown, with the image count matching exactly
   3. ASCII art, text-based diagrams, and preformatted tables are rendered as fenced code blocks (not garbled inline text)
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 
 Plans:
-- [ ] 02-01-PLAN.md -- Data models (ImageStub, MarkdownResult, EnmlConversionError), test fixtures, and ENML-to-Markdown converter with custom en-media/font/pre handlers (EXPO-03, EXPO-06)
+- [x] 02-01-PLAN.md -- Data models (ImageStub, MarkdownResult, EnmlConversionError), test fixtures, and ENML-to-Markdown converter with custom en-media/font/pre handlers (EXPO-03, EXPO-06)
 - [ ] 02-02-PLAN.md -- Resource extraction from DataStore + dba/ filesystem, image materialization, package exports (EXPO-02)
 
 ### Phase 3: Selenium Infrastructure
@@ -181,7 +181,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Note Extraction | 0/2 | Planning complete | - |
-| 2. ENML-to-Markdown Conversion | 0/2 | Planning complete | - |
+| 2. ENML-to-Markdown Conversion | 1/2 | In Progress|  |
 | 3. Selenium Infrastructure | 0/5 | Not started | - |
 | 4. CSDN Image Upload | 0/6 | Not started | - |
 | 5. CSDN Publishing | 0/5 | Not started | - |
