@@ -4,9 +4,9 @@ import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import TimeoutException, WebDriverException
 
-from nixnote2_csdn.browser import check_login, find, open_browser
+from nixnote2_csdn.browser import _create_driver, check_login, find, open_browser
 from nixnote2_csdn.models import NotLoggedInError
 
 
@@ -70,12 +70,29 @@ def test_check_login_returns_true_when_logged_in():
 
 
 def test_check_login_returns_false_when_not_logged_in():
-    """check_login() returns False (not raises) when login_indicator absent (ROBU-02)."""
+    """check_login() returns False (not raises) when login_indicator absent (ROBU-02).
+
+    Only TimeoutException is caught — session expired = element not found = timeout.
+    """
     driver = MagicMock()
     with patch("nixnote2_csdn.browser.WebDriverWait") as mock_wait:
         mock_wait.return_value.until.side_effect = TimeoutException()
         result = check_login(driver, "csdn", MINIMAL_CONFIG)
     assert result is False
+
+
+def test_check_login_only_catches_timeout_exception():
+    """WebDriverException from WebDriverWait propagates — not swallowed as False.
+
+    Addresses review concern (MEDIUM — both reviewers): bare 'except Exception' in
+    check_login() silently swallows Chrome crashes and config errors. Only TimeoutException
+    means 'element not found'. Other exceptions mean 'something is broken'.
+    """
+    driver = MagicMock()
+    with patch("nixnote2_csdn.browser.WebDriverWait") as mock_wait:
+        mock_wait.return_value.until.side_effect = WebDriverException("Chrome crashed")
+        with pytest.raises(WebDriverException):
+            check_login(driver, "csdn", MINIMAL_CONFIG)
 
 
 def test_check_login_navigates_to_platform_site():
@@ -104,8 +121,6 @@ def test_not_logged_in_error_message():
 
 def test_stealth_skip_when_path_empty():
     """_create_driver with stealth_js_path='' does not call execute_script (D-05b)."""
-    from nixnote2_csdn.browser import _create_driver
-
     config = dict(MINIMAL_CONFIG)
     config["browser"] = dict(MINIMAL_CONFIG["browser"])  # shallow copy
 
@@ -118,8 +133,6 @@ def test_stealth_skip_when_path_empty():
 
 def test_stealth_warn_on_file_not_found(caplog):
     """_create_driver logs a warning when stealth_js_path points to missing file (D-05a)."""
-    from nixnote2_csdn.browser import _create_driver
-
     config = {
         "browser": {
             "mode": "attach",
@@ -136,7 +149,7 @@ def test_stealth_warn_on_file_not_found(caplog):
     assert any("stealth" in r.message.lower() for r in caplog.records)
 
 
-# --- open_browser() tests ---
+# --- open_browser() and launch mode tests ---
 
 
 def test_open_browser_does_not_quit():
@@ -149,3 +162,36 @@ def test_open_browser_does_not_quit():
         with open_browser(MINIMAL_CONFIG) as driver:
             assert driver is mock_driver
     mock_driver.quit.assert_not_called()
+
+
+def test_create_driver_launch_sets_user_data_dir():
+    """_create_driver in launch mode adds --user-data-dir argument (review fix: Kimi k2.5).
+
+    Verifies the launch branch actually configures the temp profile directory,
+    covering the previously untested launch mode code path.
+    """
+    config = {
+        "browser": {
+            "mode": "launch",
+            "debugger_address": "",
+            "service_location": "",
+            "stealth_js_path": "",
+        }
+    }
+    mock_driver = MagicMock()
+    captured_options = []
+
+    def capture_chrome(*args, **kwargs):
+        options = kwargs.get("options") or (args[0] if args else None)
+        if options is not None:
+            captured_options.append(options)
+        return mock_driver
+
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
+         patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"):
+        _create_driver(config)
+
+    # Verify --user-data-dir was added to ChromeOptions
+    assert captured_options, "webdriver.Chrome was not called with options"
+    args_list = captured_options[0].arguments
+    assert any("--user-data-dir=/tmp/chrome-nixnote2-test" in arg for arg in args_list)

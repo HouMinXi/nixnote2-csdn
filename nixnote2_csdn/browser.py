@@ -1,11 +1,13 @@
 """Chrome WebDriver session management for blog publishing (ROBU-01, ROBU-02)."""
 
 import logging
+import shutil
 import tempfile
 from contextlib import contextmanager
 from typing import Generator
 
 from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions as EC
@@ -21,6 +23,7 @@ def _create_driver(config: dict) -> webdriver.Chrome:
     'launch' mode (start a new Chrome instance with a temp profile).
 
     Does NOT set driver.implicitly_wait() — conflicts with WebDriverWait explicit waits.
+    service_location is respected in both modes: empty string delegates to Selenium Manager.
 
     Args:
         config: Parsed config dict from load_config().
@@ -35,13 +38,12 @@ def _create_driver(config: dict) -> webdriver.Chrome:
     options = webdriver.ChromeOptions()
     options.page_load_strategy = "normal"  # matches blog-auto-publishing-tools open_all.py
 
+    svc_path = browser.get("service_location", "")
+    # Guard: Service("") raises FileNotFoundError — use None to trigger Selenium Manager (Pitfall 2)
+    service = webdriver.chrome.service.Service(svc_path) if svc_path else None
+
     if browser["mode"] == "attach":
         options.add_experimental_option("debuggerAddress", browser["debugger_address"])
-        svc_path = browser.get("service_location", "")
-        # Guard: Service("") raises FileNotFoundError — use None to trigger Selenium Manager
-        service = (
-            webdriver.chrome.service.Service(svc_path) if svc_path else None
-        )
         driver = (
             webdriver.Chrome(service=service, options=options)
             if service
@@ -49,23 +51,38 @@ def _create_driver(config: dict) -> webdriver.Chrome:
         )
 
     elif browser["mode"] == "launch":
+        # review fix (Kimi k2.5): service_location mirrored from attach mode
         tmp_profile = tempfile.mkdtemp(prefix="chrome-nixnote2-")
         options.add_argument(f"--user-data-dir={tmp_profile}")
         options.add_argument("--remote-debugging-port=9222")
-        driver = webdriver.Chrome(options=options)
+        driver = (
+            webdriver.Chrome(service=service, options=options)
+            if service
+            else webdriver.Chrome(options=options)
+        )
+        # Store tmp_profile on the driver for cleanup in open_browser()
+        driver._nixnote2_tmp_profile = tmp_profile  # type: ignore[attr-defined]
 
     else:
         raise ValueError(
             f"Unknown browser.mode: {browser['mode']!r}. Expected 'attach' or 'launch'."
         )
 
-    # stealth.js injection (D-05): try/warn/skip — never required
+    # stealth.js injection (D-05): try/warn/skip — never required.
+    #
+    # LIMITATION (review concern — Claude Sonnet, MEDIUM):
+    # execute_script() only injects into the CURRENT page context. Any subsequent
+    # driver.get() call (including in Phase 4 image upload, Phase 5 publishing) opens
+    # a new page where stealth.js is NOT active. To apply stealth on every new document,
+    # use CDP: driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": js})
+    # That approach is out of scope for Phase 3 but should be considered in Phase 4+ if
+    # bot detection becomes a problem. For now, the try/warn/skip is an opportunistic best effort.
     stealth_path = browser.get("stealth_js_path", "")
     if stealth_path:
         try:
             with open(stealth_path, encoding="utf-8") as f:
                 driver.execute_script(f.read())
-        except Exception as e:
+        except (FileNotFoundError, OSError) as e:
             _log.warning("stealth.js injection failed (%s) — proceeding without", e)
 
     return driver
@@ -77,11 +94,14 @@ def open_browser(config: dict) -> Generator[webdriver.Chrome, None, None]:
 
     In 'attach' mode, connects to an existing Chrome debug session at
     config['browser']['debugger_address']. In 'launch' mode, starts a new
-    Chrome instance with a temporary profile.
+    Chrome instance with a temporary profile directory.
 
-    Does NOT call driver.quit() on exit. The Chrome debug session must stay
-    alive between publishing calls in the same terminal session. Only close
+    Does NOT call driver.quit() on exit in attach mode. The Chrome debug session
+    must stay alive between publishing calls in the same terminal session. Only close
     tabs opened by our code (tab management is the publisher's responsibility).
+
+    In launch mode, the temporary profile directory is cleaned up on exit via
+    shutil.rmtree(ignore_errors=True). The driver is NOT quit() — see attach mode note.
 
     Args:
         config: Parsed config dict from load_config().
@@ -91,18 +111,23 @@ def open_browser(config: dict) -> Generator[webdriver.Chrome, None, None]:
 
     Example:
         config = load_config()
-        if not check_login(driver, 'csdn', config):
-            raise NotLoggedInError('csdn')
         with open_browser(config) as driver:
+            if not check_login(driver, 'csdn', config):
+                raise NotLoggedInError('csdn')
             # publishing operations here
     """
     driver = _create_driver(config)
+    # Track whether this is launch mode for cleanup (stored by _create_driver)
+    tmp_profile: str | None = getattr(driver, "_nixnote2_tmp_profile", None)
     try:
         yield driver
     finally:
-        pass  # DO NOT call driver.quit() — Chrome debug session must persist
-               # across multiple publishing calls within the same session.
-               # Quitting here would kill the attach-mode Chrome connection.
+        # DO NOT call driver.quit() — Chrome debug session must persist
+        # across multiple publishing calls within the same session.
+        # Quitting here would kill the attach-mode Chrome connection.
+        if tmp_profile is not None:
+            # review fix (both reviewers, MEDIUM): clean up launch-mode temp profile
+            shutil.rmtree(tmp_profile, ignore_errors=True)
 
 
 def check_login(driver: webdriver.Chrome, platform: str, config: dict) -> bool:
@@ -111,12 +136,18 @@ def check_login(driver: webdriver.Chrome, platform: str, config: dict) -> bool:
     Navigates to the platform site and checks for the login_indicator element
     (an XPath from config — never hardcoded, satisfying ROBU-01).
 
-    Uses a short 5-second timeout: if the login indicator is not found quickly,
-    the session has expired. Returns False — caller decides whether to raise
-    NotLoggedInError (D-03c: never auto-login, never auto-retry).
+    SIDE EFFECT WARNING: This function calls driver.get() which navigates away
+    from whatever page is currently open. Always call check_login() BEFORE opening
+    a publishing tab, never during a publishing flow (Pitfall 4 in RESEARCH.md).
 
-    IMPORTANT: Call this BEFORE opening a publishing tab. This function calls
-    driver.get() which navigates away from the current page (Pitfall 4).
+    Uses a 5-second element wait after a 15-second page load timeout. The page
+    load timeout prevents indefinite hangs on slow network responses.
+
+    Only TimeoutException is caught (review fix — both reviewers, MEDIUM): other
+    exceptions (WebDriverException, KeyError) indicate real failures and should
+    propagate to the caller rather than masquerading as "not logged in".
+
+    Returns False — caller decides whether to raise NotLoggedInError (D-03c).
 
     Args:
         driver: Active Selenium Chrome WebDriver.
@@ -127,6 +158,14 @@ def check_login(driver: webdriver.Chrome, platform: str, config: dict) -> bool:
         True if logged in, False if session expired or login_indicator not found.
     """
     platform_cfg = config["platforms"][platform]
+    # review fix (both reviewers, LOW): warn about navigation side effect
+    _log.warning(
+        "check_login('%s'): navigating to %s — current page will be replaced",
+        platform,
+        platform_cfg["site"],
+    )
+    # review fix (Claude Sonnet, LOW): page load timeout prevents 300s default hang
+    driver.set_page_load_timeout(15)
     driver.get(platform_cfg["site"])
     try:
         WebDriverWait(driver, 5).until(
@@ -135,7 +174,10 @@ def check_login(driver: webdriver.Chrome, platform: str, config: dict) -> bool:
             )
         )
         return True
-    except Exception:
+    except TimeoutException:
+        # review fix (both reviewers, MEDIUM): catch only TimeoutException
+        # TimeoutException = element not found = not logged in (expected case)
+        # WebDriverException, KeyError, etc. = real failures = let them propagate
         return False
 
 
@@ -145,13 +187,20 @@ def find(driver: webdriver.Chrome, selector: str, timeout: int = 10) -> WebEleme
     Callers pass the XPath selector from the config dict — never write XPath
     strings at call sites (ROBU-01: all selectors live in config.yaml).
 
+    PHASE 4 LIMITATION (review concern — Claude Sonnet, LOW):
+    Uses EC.presence_of_element_located which checks DOM presence only.
+    Hidden or detached elements that are present in the DOM but not interactable
+    will cause ElementNotInteractableException when Phase 4 code calls .click() or
+    .send_keys() on the returned element. If this occurs, switch the condition to
+    EC.element_to_be_clickable for interactive elements.
+
     Args:
         driver: Active Selenium Chrome WebDriver.
         selector: XPath selector string from config dict.
         timeout: Maximum wait time in seconds (default 10).
 
     Returns:
-        WebElement once found.
+        WebElement once found in DOM (not necessarily interactable).
 
     Raises:
         selenium.common.exceptions.TimeoutException: Element not found within timeout.
