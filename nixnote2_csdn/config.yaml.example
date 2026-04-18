@@ -13,7 +13,7 @@ platforms:
     site: "https://editor.csdn.net/md/"
     login_indicator: "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]"
     title_input: "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]"
-    content_area: ".cledit-section"  # CSS selector; use get_attribute('innerText') — not .value
+    content_area: "//div[contains(@class,'cledit-section')]"  # XPath (find() uses By.XPATH); use get_attribute('innerText') — not .value
     image_upload_button: "//div[contains(@class,'toolbar')]//button[.//*[@title='图片']]"  # TBD: confirm via DOM inspection — click this FIRST before send_keys to file input
     image_upload_input: "//input[@type='file' and contains(@accept,'image/png')]"  # confirmed Wave 0 DOM inspection; only present after image_upload_button is clicked
     publish_btn: "//button[contains(@class,'btn-publish') and contains(text(),'发布文章')]"

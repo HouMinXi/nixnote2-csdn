@@ -1,7 +1,7 @@
 """Tests for CSDN CDN image upload via Selenium (IMGU-01..04).
 
 Wave 0 DOM inspection findings (2026-04-18, confirmed live):
-  content_area selector:  .cledit-section  (CSS, not XPath)
+  content_area selector:  //div[contains(@class,'cledit-section')]  (XPath — find() uses By.XPATH)
   content_area attribute: get_attribute('innerText')  — el.value is undefined
   CDN domain:             i-blog.csdnimg.cn  (NOT img-blog.csdnimg.cn)
   CSDN insert format:     ![在这里插入图片描述](https://i-blog.csdnimg.cn/direct/HASH.png#pic_center)
@@ -41,8 +41,8 @@ MINIMAL_CONFIG = {
         "csdn": {
             # Confirmed XPath from Wave 0 DOM inspection (only present after toolbar button click)
             "image_upload_input": "//input[@type='file' and contains(@accept,'image/png')]",
-            # CSS selector confirmed via DOM inspection; innerText attribute required
-            "content_area": ".cledit-section",
+            # XPath (find() uses By.XPATH); innerText attribute confirmed via DOM inspection
+            "content_area": "//div[contains(@class,'cledit-section')]",
             # TBD: confirm exact XPath via DOM inspection — clicked before send_keys
             "image_upload_button": "//div[contains(@class,'toolbar')]//button[.//*[@title='图片']]",
         }
@@ -116,6 +116,8 @@ def test_upload_images_success(driver, sample_stubs, local_paths):
     assert result.replacements[sample_stubs[0].md_ref] == CDN_URL_1
     assert result.failed == []
     mock_file_input.send_keys.assert_called_once()
+    # Verify toolbar button was clicked before send_keys (Wave 0 DOM inspection requirement)
+    mock_file_input.click.assert_called_once()
 
 
 def test_upload_images_none_path_goes_to_failed(driver, sample_stubs, local_paths):
