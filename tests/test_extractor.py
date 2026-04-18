@@ -135,6 +135,24 @@ class TestSearchNotes:
         results = search_notes(in_memory_db, '"""')
         assert results == []
 
+    def test_search_leading_hyphen(self, in_memory_db):
+        """Leading '-' is stripped before FTS4 query to prevent negation injection.
+
+        '-python' must NOT invert results (returning notes without python).
+        It should behave the same as 'python'.
+        """
+        results_plain = search_notes(in_memory_db, "python")
+        results_hyphen = search_notes(in_memory_db, "-python")
+        # Both must return the same set of LIDs
+        assert {r.lid for r in results_plain} == {r.lid for r in results_hyphen}
+
+    def test_search_multiword(self, in_memory_db):
+        """Multi-word queries use phrase match only (no prefix suffix)."""
+        # "Python Guide" as a phrase should find LID=1
+        results = search_notes(in_memory_db, "Python Guide")
+        lids = [r.lid for r in results]
+        assert 1 in lids
+
     def test_search_prefix_match(self, in_memory_db):
         """Searching 'python' also finds notes containing 'python3' or 'python3-pip'.
 

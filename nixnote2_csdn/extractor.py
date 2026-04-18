@@ -72,27 +72,31 @@ def search_notes(
 ) -> list[SearchResult]:
     """Search notes by keyword using FTS4 SearchIndex.
 
-    Wraps keyword in quotes to prevent FTS4 syntax injection (Pitfall 1).
-    Filters to source='text' to exclude OCR recognition noise (7.8M entries).
+    Single-word queries use `"keyword" OR keyword*` so that exact tokens
+    ("python") and prefix tokens ("python3", "python3-pip") are both matched.
+    Multi-word queries use phrase match only to avoid FTS4 operator exposure
+    in the unquoted suffix.
+
+    Sanitization strips `"`, `*`, and leading `-` to prevent FTS4 injection.
+    Filters to source='text' to exclude OCR noise (7.8M entries).
     Excludes deleted notes via NoteTable join.
-    Orphaned SearchIndex entries (122 LIDs not in NoteTable) are filtered
-    by JOIN.
+    Any FTS4 parse error falls back to empty list.
 
     Args:
         conn: SQLite connection (from open_nixnote_db).
-        keyword: Search term. Double quotes are stripped for FTS4 safety.
+        keyword: Search term.
 
     Returns:
         List of SearchResult ordered by dateUpdated DESC.
     """
-    # Sanitize: strip " and * to prevent FTS4 syntax injection.
-    # We add our own * for prefix matching below.
-    safe_keyword = keyword.replace('"', "").replace("*", "").strip()
+    # Strip FTS4 special chars: " breaks phrase delimiters, * we add ourselves,
+    # leading - is FTS4 negation and would invert results.
+    safe_keyword = keyword.replace('"', "").replace("*", "").strip().lstrip("-")
     if not safe_keyword:
         return []
 
     if " " in safe_keyword:
-        # Multi-word phrase: exact match only. Adding prefix to multi-word
+        # Multi-word phrase: exact match only. Adding keyword* to multi-word
         # queries would expose FTS4 operators in the unquoted suffix part.
         fts_query = f'"{safe_keyword}"'
     else:
@@ -101,24 +105,27 @@ def search_notes(
         # "python3-pip" (tokenized to "python3" + "pip" by FTS4 simple tokenizer).
         fts_query = f'"{safe_keyword}" OR {safe_keyword}*'
 
-    cur = conn.execute(
-        """
-        SELECT DISTINCT n.lid, n.title, n.notebook
-        FROM SearchIndex si
-        JOIN NoteTable n ON si.lid = n.lid
-        WHERE si.content MATCH ?
-          AND si.source = 'text'
-          AND n.dateDeleted = 0
-        ORDER BY n.dateUpdated DESC
-        """,
-        (fts_query,),
-    )
-    return [
-        SearchResult(
-            lid=r["lid"], title=r["title"], notebook=r["notebook"] or ""
+    try:
+        cur = conn.execute(
+            """
+            SELECT DISTINCT n.lid, n.title, n.notebook
+            FROM SearchIndex si
+            JOIN NoteTable n ON si.lid = n.lid
+            WHERE si.content MATCH ?
+              AND si.source = 'text'
+              AND n.dateDeleted = 0
+            ORDER BY n.dateUpdated DESC
+            """,
+            (fts_query,),
         )
-        for r in cur.fetchall()
-    ]
+        return [
+            SearchResult(
+                lid=r["lid"], title=r["title"], notebook=r["notebook"] or ""
+            )
+            for r in cur.fetchall()
+        ]
+    except sqlite3.OperationalError:
+        return []
 
 
 def list_notebooks(conn: sqlite3.Connection) -> list[NotebookInfo]:
