@@ -10,6 +10,132 @@ from nixnote2_csdn.db import open_nixnote_db
 # Track FTS4 availability for this SQLite build
 _fts4_available = True
 
+# ---------------------------------------------------------------------------
+# ENML samples for converter tests
+# All hashes are valid 32-char lowercase hex strings.
+# All "real" ENML constants include the XML declaration and DOCTYPE header.
+# ---------------------------------------------------------------------------
+
+ENML_SIMPLE = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<h1>Title</h1>'
+    '<p>Hello <b>bold</b> and <i>italic</i> world.</p>'
+    '<ul><li>item one</li><li>item two</li></ul>'
+    '<a href="https://example.com">link text</a>'
+    '</en-note>'
+)
+
+ENML_WITH_IMAGES = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<p>Before image</p>'
+    '<en-media hash="a1b2c3d4e5f60718293a4b5c6d7e8f90" type="image/png" alt="screenshot" />'
+    '<p>Between images</p>'
+    '<en-media hash="0f1e2d3c4b5a69788796a5b4c3d2e1f0" type="image/jpeg" />'
+    '<p>After images</p>'
+    '</en-note>'
+)
+
+ENML_PRE_BLOCK = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<p>Some text</p>'
+    '<pre>+--------+--------+\n'
+    '| col1   | col2   |\n'
+    '+--------+--------+\n'
+    '| value1 | value2 |\n'
+    '+--------+--------+</pre>'
+    '</en-note>'
+)
+
+ENML_FONT_TAGS = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<p><font style="font-weight: bold;">bold text</font></p>'
+    '<p><font style="font-style: italic;">italic text</font></p>'
+    '<p><font style="font-weight: bold; font-style: italic;">bold italic</font></p>'
+    '<p><font style="color: red; font-size: 14px;">just colored</font></p>'
+    '<p><font style="font-weight: 700;">numeric bold</font></p>'
+    '</en-note>'
+)
+
+ENML_EMPTY = ''
+
+ENML_ONLY_HEADERS = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+)
+
+ENML_WRAPPER_DIVS = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<div><div><p>Nested content</p></div></div>'
+    '<span>Span text</span>'
+    '<div></div>'
+    '</en-note>'
+)
+
+ENML_STYLED_PRE = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<pre><span style="color: #0000ff;">def</span> '
+    '<span style="color: #008000;">hello</span>():\n'
+    '    <span style="color: #BA2121;">print("world")</span></pre>'
+    '</en-note>'
+)
+
+ENML_DUPLICATE_HASH = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<en-media hash="a1b2c3d4e5f60718293a4b5c6d7e8f90" type="image/png" />'
+    '<p>Text between</p>'
+    '<en-media hash="a1b2c3d4e5f60718293a4b5c6d7e8f90" type="image/png" />'
+    '</en-note>'
+)
+
+ENML_BYTES = b'<?xml version="1.0" encoding="UTF-8"?><en-note><p>Bytes content</p></en-note>'
+
+ENML_INLINE_FONT = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<p>text <font style="font-weight: bold;">bold</font> more text</p>'
+    '</en-note>'
+)
+
+ENML_EN_NOTE_EMPTY = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note></en-note>'
+)
+
+ENML_EMPTY_HASH = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<en-media hash="" type="image/png" />'
+    '</en-note>'
+)
+
+ENML_NON_IMAGE_MEDIA = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+    '<en-note>'
+    '<p>See the attached PDF:</p>'
+    '<en-media hash="b2c3d4e5f6071829a3b4c5d6e7f80192" type="application/pdf" />'
+    '<p>And the audio clip:</p>'
+    '<en-media hash="c3d4e5f60718293ab4c5d6e7f8019203" type="audio/wav" />'
+    '</en-note>'
+)
+
 
 def skip_if_no_fts4():
     """Skip the current test if FTS4 is not available in this SQLite build."""
@@ -172,6 +298,26 @@ def in_memory_db():
             "(4, 'Deleted Note deleted content', 'text', 100)"
         )
 
+    # Step i: Insert resource DataStore rows for Phase 2 resource tests
+    # Resource lid=200: PNG image with both hash and BLOB
+    SAMPLE_HASH_1 = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    SAMPLE_HASH_2 = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+    SAMPLE_PNG_BLOB = b'\x89PNG\r\n\x1a\n' + b'\x00' * 50  # minimal PNG header
+    SAMPLE_JPEG_BLOB = b'\xff\xd8\xff\xe0' + b'\x00' * 50  # minimal JPEG header
+
+    # Resource lid=200: hash=SAMPLE_HASH_1, mime=image/png, has BLOB
+    conn.execute("INSERT INTO DataStore VALUES (200, 6003, ?)", (SAMPLE_HASH_1.encode(),))
+    conn.execute("INSERT INTO DataStore VALUES (200, 6005, 'image/png')")
+    conn.execute("INSERT INTO DataStore VALUES (200, 6010, ?)", (SAMPLE_PNG_BLOB,))
+
+    # Resource lid=201: hash=SAMPLE_HASH_2, mime=image/jpeg, NO BLOB (filesystem only)
+    conn.execute("INSERT INTO DataStore VALUES (201, 6003, ?)", (SAMPLE_HASH_2.encode(),))
+    conn.execute("INSERT INTO DataStore VALUES (201, 6005, 'image/jpeg')")
+
+    # Resource lid=202: hash=orphaned hex, no file, no BLOB (missing resource)
+    conn.execute("INSERT INTO DataStore VALUES (202, 6003, ?)", (b"dead0000beef0000cafe0000babe0000",))
+    conn.execute("INSERT INTO DataStore VALUES (202, 6005, 'image/png')")
+
     conn.commit()
 
     # Verify NotebookModel VIEW returns data:
@@ -183,3 +329,15 @@ def in_memory_db():
         yield conn
     finally:
         conn.close()
+
+
+@pytest.fixture
+def resource_db_dir(tmp_path):
+    """Create a temporary NixNote2 db directory with dba/ subdirectory and sample resource files."""
+    dba = tmp_path / "dba"
+    dba.mkdir()
+    # Resource lid=201, type=image/jpeg -- filesystem-only resource
+    # NixNote2 stores files with raw MIME extension (e.g., "jpeg" not "jpg")
+    jpeg_file = dba / "201.jpeg"
+    jpeg_file.write_bytes(b'\xff\xd8\xff\xe0' + b'\x00' * 50)
+    return tmp_path
