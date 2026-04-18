@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 03-selenium-infrastructure-01-PLAN.md
-last_updated: "2026-04-18T10:39:20.704Z"
+stopped_at: Completed 03-selenium-infrastructure-02-PLAN.md
+last_updated: "2026-04-18T10:47:12.120Z"
 last_activity: 2026-04-18
 progress:
   total_phases: 9
   completed_phases: 2
   total_plans: 7
-  completed_plans: 5
-  percent: 71
+  completed_plans: 6
+  percent: 86
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-04-17)
 ## Current Position
 
 Phase: 3 (selenium-infrastructure) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-04-18
 
@@ -58,6 +58,7 @@ Progress: [..........] 0%
 | Phase 02-enml-to-markdown P01 | 8min | 2 tasks | 4 files |
 | Phase 02-enml-to-markdown P02 | 4min | 2 tasks | 4 files |
 | Phase 03-selenium-infrastructure P01 | 7min | 2 tasks | 5 files |
+| Phase 03-selenium-infrastructure P02 | 8min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Recent decisions affecting current work:
 - [Phase 03-selenium-infrastructure]: NotLoggedInError message hardcodes Chrome launch command (fixed single-user constant)
 - [Phase 03-selenium-infrastructure]: selenium==4.43.0 pinned exactly; use python3 -m pip (not system pip3) for install on Python 3.14
 - [Phase 03-selenium-infrastructure]: BrowserConfig has no field defaults — forces explicit config in load_config()
+- [Phase 03-selenium-infrastructure]: yaml.safe_load() not yaml.load() — T-03-02-01 mitigation; rejects !!python/object tags enabling arbitrary code execution
+- [Phase 03-selenium-infrastructure]: DEFAULT_CONFIG_PATH = Path(__file__).parent / config.yaml — package-relative path, not home-relative
+- [Phase 03-selenium-infrastructure]: patch.object(Path, 'open', mock_open(...)) for pathlib.Path.open() mocking — builtins.open does NOT work on Python 3.14
 
 ### Pending Todos
 
@@ -101,6 +105,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-18T10:39:20.701Z
-Stopped at: Completed 03-selenium-infrastructure-01-PLAN.md
+Last session: 2026-04-18T10:47:12.117Z
+Stopped at: Completed 03-selenium-infrastructure-02-PLAN.md
 Resume file: None
