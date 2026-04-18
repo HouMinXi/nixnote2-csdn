@@ -13,7 +13,7 @@ This roadmap delivers a Python pipeline that reads notes from NixNote2's SQLite 
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Note Extraction** - Read notes from NixNote2 SQLite with search and listing
-- [ ] **Phase 2: ENML-to-Markdown Conversion** - Convert ENML content to Markdown with image resolution and edge cases
+- [x] **Phase 2: ENML-to-Markdown Conversion** - Convert ENML content to Markdown with image resolution and edge cases (completed 2026-04-18)
 - [ ] **Phase 3: Selenium Infrastructure** - WebDriver setup, selector config, and session management shared by all platforms
 - [ ] **Phase 4: CSDN Image Upload** - Upload inline images to CSDN CDN with retry and progress reporting
 - [ ] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode
@@ -47,7 +47,7 @@ Plans:
   1. User gets Markdown output that preserves headings, lists, links, bold/italic, and code blocks from the original ENML
   2. Every `<en-media hash="...">` in the ENML produces a corresponding `![](local_path)` in the Markdown, with the image count matching exactly
   3. ASCII art, text-based diagrams, and preformatted tables are rendered as fenced code blocks (not garbled inline text)
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [x] 02-01-PLAN.md -- Data models (ImageStub, MarkdownResult, EnmlConversionError), test fixtures, and ENML-to-Markdown converter with custom en-media/font/pre handlers (EXPO-03, EXPO-06)
@@ -181,7 +181,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Note Extraction | 0/2 | Planning complete | - |
-| 2. ENML-to-Markdown Conversion | 1/2 | In Progress|  |
+| 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
 | 3. Selenium Infrastructure | 0/5 | Not started | - |
 | 4. CSDN Image Upload | 0/6 | Not started | - |
 | 5. CSDN Publishing | 0/5 | Not started | - |
