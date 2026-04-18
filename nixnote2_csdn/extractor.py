@@ -9,14 +9,14 @@ import logging
 import sqlite3
 from collections import defaultdict
 
-_log = logging.getLogger(__name__)
-
 from nixnote2_csdn.models import (
     NoteData,
     NoteNotFoundError,
     NotebookInfo,
     SearchResult,
 )
+
+_log = logging.getLogger(__name__)
 
 
 def get_note_by_lid(conn: sqlite3.Connection, lid: int) -> NoteData:
