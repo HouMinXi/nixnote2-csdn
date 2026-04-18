@@ -2,6 +2,11 @@
 
 __version__ = "0.1.0"
 
+from nixnote2_csdn.converter import (
+    convert_enml,
+    mime_to_ext,
+    preprocess_enml,
+)
 from nixnote2_csdn.extractor import (
     build_notebook_tree,
     get_note_by_lid,
@@ -10,20 +15,35 @@ from nixnote2_csdn.extractor import (
     search_notes,
 )
 from nixnote2_csdn.models import (
+    EnmlConversionError,
+    ImageStub,
+    MarkdownResult,
     NoteData,
     NoteNotFoundError,
     NotebookInfo,
     SearchResult,
 )
+from nixnote2_csdn.resources import (
+    get_resource_data,
+    materialize_images,
+)
 
 __all__ = [
+    "EnmlConversionError",
+    "ImageStub",
+    "MarkdownResult",
     "NoteData",
-    "SearchResult",
     "NotebookInfo",
     "NoteNotFoundError",
+    "SearchResult",
+    "build_notebook_tree",
+    "convert_enml",
     "get_note_by_lid",
-    "search_notes",
+    "get_resource_data",
     "list_notebooks",
     "list_notes_by_notebook",
-    "build_notebook_tree",
+    "materialize_images",
+    "mime_to_ext",
+    "preprocess_enml",
+    "search_notes",
 ]
