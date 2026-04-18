@@ -6,3 +6,6 @@ dist/
 build/
 .pytest_cache/
 .worktrees/
+
+# User-specific browser config (contains local paths; not for the repo)
+nixnote2_csdn/config.yaml

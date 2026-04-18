@@ -1,0 +1,23 @@
+# NixNote2 CSDN Publisher — Browser Configuration
+# Copy this file to nixnote2_csdn/config.yaml and fill in your values.
+# config.yaml is gitignored — never commit it (contains local paths).
+
+browser:
+  mode: attach              # "attach" | "launch"
+  debugger_address: "127.0.0.1:9222"
+  service_location: ""      # empty = Selenium Manager auto-detects chromedriver
+  stealth_js_path: ""       # empty = skip injection
+
+platforms:
+  csdn:
+    site: "https://editor.csdn.net/md/"
+    login_indicator: "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]"
+    title_input: "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]"
+    content_area: "//div[@class='editor']//div[@class='cledit-section']"
+    publish_btn: "//button[contains(@class,'btn-publish') and contains(text(),'发布文章')]"
+  juejin:
+    site: "https://juejin.cn/editor/drafts/new"
+    login_indicator: "//button[contains(@class,'send-button')]"
+  zhihu:
+    site: "https://zhuanlan.zhihu.com/write"
+    login_indicator: "//textarea[contains(@placeholder,'请输入标题')]"
