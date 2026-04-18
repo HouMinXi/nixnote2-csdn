@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 4 context gathered — upload_images() design, failure handling, csdn_uploader.py module decided
-last_updated: "2026-04-18T14:46:34.562Z"
-last_activity: 2026-04-18 -- Phase 04 planning complete
+stopped_at: Completed 04-csdn-image-upload/04-01-PLAN.md
+last_updated: "2026-04-18T16:29:44.439Z"
+last_activity: 2026-04-18
 progress:
   total_phases: 9
   completed_phases: 3
   total_plans: 9
-  completed_plans: 7
-  percent: 78
+  completed_plans: 8
+  percent: 89
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-18)
 
 **Core value:** One command turns a NixNote2 note into a published blog post with all images intact on the platform's CDN
-**Current focus:** Phase 4 — csdn-image-upload
+**Current focus:** Phase 04 — csdn-image-upload
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
+Phase: 04 (csdn-image-upload) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-04-18 -- Phase 04 planning complete
+Last activity: 2026-04-18
 
 Progress: [████████████████████] 7/7 plans (100%)
 
@@ -61,6 +61,7 @@ Progress: [████████████████████] 7/7 pla
 | Phase 03-selenium-infrastructure P01 | 7min | 2 tasks | 5 files |
 | Phase 03-selenium-infrastructure P02 | 8min | 2 tasks | 2 files |
 | Phase 03-selenium-infrastructure P03 | 6min | 2 tasks | 2 files |
+| Phase 04-csdn-image-upload P01 | 45 | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,9 @@ Recent decisions affecting current work:
 - [Phase 03-selenium-infrastructure]: check_login() driver.set_page_load_timeout(15) before driver.get() — caps 300s default page-load hang (review fix)
 - [Phase 03-selenium-infrastructure]: stealth.js except narrowed to (FileNotFoundError, OSError) — CDP Page.addScriptToEvaluateOnNewDocument alternative documented in comment for Phase 4+ (review fix)
 - [Phase 03-selenium-infrastructure]: _create_driver launch mode wraps webdriver.Chrome() in try/except cleanup+reraise — temp profile cleaned even when Chrome fails to start (three-cycle review P2 fix)
+- [Phase 04-csdn-image-upload]: CDN domain is i-blog.csdnimg.cn (not img-blog.csdnimg.cn) — confirmed Wave 0 DOM inspection
+- [Phase 04-csdn-image-upload]: content_area uses CSS selector .cledit-section with get_attribute('innerText') — el.value is undefined
+- [Phase 04-csdn-image-upload]: image_upload_input only appears in DOM after toolbar image button is clicked — must click button first
 
 ### Pending Todos
 
@@ -116,6 +120,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-18T13:12:19.801Z
-Stopped at: Phase 4 context gathered — upload_images() design, failure handling, csdn_uploader.py module decided
-Resume file: .planning/phases/04-csdn-image-upload/04-CONTEXT.md
+Last session: 2026-04-18T16:29:44.436Z
+Stopped at: Completed 04-csdn-image-upload/04-01-PLAN.md
+Resume file: None

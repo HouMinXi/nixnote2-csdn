@@ -80,7 +80,7 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 04-01-PLAN.md -- Wave 0 gate: UploadResult in models.py, TDD RED test stubs (11 tests), config.yaml.example image_upload_input key, live DOM inspection checkpoint (IMGU-01, IMGU-02, IMGU-03, IMGU-04)
+- [x] 04-01-PLAN.md -- Wave 0 gate: UploadResult in models.py, TDD RED test stubs (11 tests), config.yaml.example image_upload_input key, live DOM inspection checkpoint (IMGU-01, IMGU-02, IMGU-03, IMGU-04)
 - [ ] 04-02-PLAN.md -- Wave 1 implementation: csdn_uploader.py with upload_images(), apply_cdn_urls(), retry logic, CDN URL predicate; turn 11 tests GREEN; three-cycle review (IMGU-01, IMGU-02, IMGU-03, IMGU-04)
 
 ### Phase 5: CSDN Publishing
@@ -177,7 +177,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 1. Note Extraction | 0/2 | Planning complete | - |
 | 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
-| 4. CSDN Image Upload | 0/2 | Planning complete | - |
+| 4. CSDN Image Upload | 1/2 | In Progress|  |
 | 5. CSDN Publishing | 0/5 | Not started | - |
 | 6. Juejin Publishing | 0/5 | Not started | - |
 | 7. Zhihu Publishing | 0/5 | Not started | - |

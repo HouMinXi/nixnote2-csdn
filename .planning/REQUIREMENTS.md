@@ -25,10 +25,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Image Upload
 
-- [ ] **IMGU-01**: Local images are uploaded to platform CDN via Selenium browser automation (file input or JS injection)
-- [ ] **IMGU-02**: Markdown image references (`![](local_path)`) are replaced with CDN URLs after upload
-- [ ] **IMGU-03**: Failed image uploads are retried up to 3 times with configurable timeout
-- [ ] **IMGU-04**: Upload progress is reported to user (N/M images uploaded)
+- [x] **IMGU-01**: Local images are uploaded to platform CDN via Selenium browser automation (file input or JS injection)
+- [x] **IMGU-02**: Markdown image references (`![](local_path)`) are replaced with CDN URLs after upload
+- [x] **IMGU-03**: Failed image uploads are retried up to 3 times with configurable timeout
+- [x] **IMGU-04**: Upload progress is reported to user (N/M images uploaded)
 
 ### Interface
 
@@ -90,10 +90,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PUBL-02 | Phase 6: Juejin Publishing | Pending |
 | PUBL-03 | Phase 7: Zhihu Publishing | Pending |
 | PUBL-04 | Phase 5: CSDN Publishing | Pending |
-| IMGU-01 | Phase 4: CSDN Image Upload | Pending |
-| IMGU-02 | Phase 4: CSDN Image Upload | Pending |
-| IMGU-03 | Phase 4: CSDN Image Upload | Pending |
-| IMGU-04 | Phase 4: CSDN Image Upload | Pending |
+| IMGU-01 | Phase 4: CSDN Image Upload | Complete |
+| IMGU-02 | Phase 4: CSDN Image Upload | Complete |
+| IMGU-03 | Phase 4: CSDN Image Upload | Complete |
+| IMGU-04 | Phase 4: CSDN Image Upload | Complete |
 | INTF-01 | Phase 8: CLI and Orchestration | Pending |
 | INTF-02 | Phase 9: Claude Code Skill | Pending |
 | INTF-03 | Phase 8: CLI and Orchestration | Pending |
