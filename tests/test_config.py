@@ -128,6 +128,16 @@ def test_load_config_empty_file_raises_value_error():
     assert "empty" in msg.lower()
 
 
+def test_load_config_missing_browser_key_raises_value_error():
+    """Config file with no 'browser' key raises ValueError, not cryptic KeyError."""
+    no_browser_yaml = "platforms:\n  csdn:\n    site: 'https://example.com'\n"
+    with patch.object(Path, "exists", return_value=True), \
+         patch.object(Path, "open", mock_open(read_data=no_browser_yaml)):
+        with pytest.raises(ValueError) as exc_info:
+            load_config(cli_config="/tmp/no_browser.yaml")
+    assert "browser" in str(exc_info.value)
+
+
 def test_load_config_invalid_browser_section_raises_type_error():
     """Browser section with missing required key raises TypeError (review fix: both reviewers).
 

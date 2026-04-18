@@ -58,8 +58,8 @@ def load_config(cli_config: str | None = None) -> dict:
     Raises:
         FileNotFoundError: Config file not found at resolved path.
         yaml.YAMLError: Config file is malformed YAML.
-        ValueError: Config file is empty (yaml.safe_load returned None).
-        TypeError: browser section is missing required keys or has unexpected keys.
+        ValueError: Config file is empty or missing required 'browser' section.
+        TypeError: browser section is present but has missing/extra keys.
     """
     if cli_config:
         path = Path(cli_config)
@@ -80,6 +80,13 @@ def load_config(cli_config: str | None = None) -> dict:
     if not isinstance(data, dict):
         raise ValueError(
             f"Config file at {path} is empty or not a valid YAML mapping. "
+            f"Copy nixnote2_csdn/config.yaml.example to {path} and edit it."
+        )
+
+    # Guard: missing 'browser' section raises clear ValueError, not cryptic KeyError
+    if "browser" not in data:
+        raise ValueError(
+            f"Config file at {path} is missing required 'browser' section. "
             f"Copy nixnote2_csdn/config.yaml.example to {path} and edit it."
         )
 
