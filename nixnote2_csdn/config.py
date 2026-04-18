@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from nixnote2_csdn.models import BrowserConfig
+
 DEFAULT_DB_PATH = Path.home() / ".local/share/nixnote2/db-2/nixnote.db"
 DEFAULT_CONFIG_PATH = Path(__file__).parent / "config.yaml"
 
@@ -43,6 +45,10 @@ def load_config(cli_config: str | None = None) -> dict:
 
     Precedence: cli_config arg > NIXNOTE2_CSDN_CONFIG env var > default path.
 
+    Validates the browser section by constructing BrowserConfig(**data["browser"]).
+    Missing or extra browser keys surface as TypeError with the field name,
+    rather than cryptic errors inside _create_driver().
+
     Args:
         cli_config: Config path from CLI --config flag (string, not Path).
 
@@ -52,6 +58,8 @@ def load_config(cli_config: str | None = None) -> dict:
     Raises:
         FileNotFoundError: Config file not found at resolved path.
         yaml.YAMLError: Config file is malformed YAML.
+        ValueError: Config file is empty (yaml.safe_load returned None).
+        TypeError: browser section is missing required keys or has unexpected keys.
     """
     if cli_config:
         path = Path(cli_config)
@@ -66,4 +74,18 @@ def load_config(cli_config: str | None = None) -> dict:
             f"Copy nixnote2_csdn/config.yaml.example to {path} and edit it."
         )
     with path.open(encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        data = yaml.safe_load(f)
+
+    # Guard: yaml.safe_load() returns None for an empty file (review fix: Kimi k2.5)
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Config file at {path} is empty or not a valid YAML mapping. "
+            f"Copy nixnote2_csdn/config.yaml.example to {path} and edit it."
+        )
+
+    # Validate browser section via BrowserConfig (review fix: both reviewers)
+    # BrowserConfig(**data["browser"]) raises TypeError with the field name
+    # for missing keys, surfacing config errors at load time instead of mid-publish.
+    BrowserConfig(**data["browser"])
+
+    return data

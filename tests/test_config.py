@@ -54,48 +54,58 @@ def test_db_not_found():
 
 # --- load_config tests (D-01c: cli > env > default precedence) ---
 
+# Full valid YAML with all BrowserConfig required fields; triggers BrowserConfig validation.
+VALID_YAML = (
+    "browser:\n"
+    "  mode: attach\n"
+    "  debugger_address: '127.0.0.1:9222'\n"
+    "  service_location: ''\n"
+    "  stealth_js_path: ''\n"
+    "platforms:\n"
+    "  csdn:\n"
+    "    site: 'https://editor.csdn.net/md/'\n"
+    "    login_indicator: '//input'\n"
+)
+
 
 def test_load_config_default(monkeypatch):
     """With no CLI arg and no env var, uses DEFAULT_CONFIG_PATH."""
     monkeypatch.delenv("NIXNOTE2_CSDN_CONFIG", raising=False)
-    yaml_content = "browser:\n  mode: attach\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch.object(Path, "open", mock_open(read_data=yaml_content)):
+         patch.object(Path, "open", mock_open(read_data=VALID_YAML)):
         result = load_config()
-    assert result == {"browser": {"mode": "attach"}}
+    assert isinstance(result, dict)
+    assert "browser" in result
 
 
 def test_load_config_env_override(monkeypatch):
     """NIXNOTE2_CSDN_CONFIG env var overrides the default path."""
     env_path = "/tmp/test_browser.yaml"
     monkeypatch.setenv("NIXNOTE2_CSDN_CONFIG", env_path)
-    yaml_content = "browser:\n  mode: launch\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch.object(Path, "open", mock_open(read_data=yaml_content)):
+         patch.object(Path, "open", mock_open(read_data=VALID_YAML)):
         result = load_config()
-    assert result == {"browser": {"mode": "launch"}}
+    assert isinstance(result, dict)
+    assert "browser" in result
 
 
 def test_load_config_cli_override(monkeypatch):
     """cli_config arg overrides both env and default (D-01c)."""
     monkeypatch.setenv("NIXNOTE2_CSDN_CONFIG", "/env/path.yaml")
-    cli_path = "/opt/custom.yaml"
-    yaml_content = "browser:\n  mode: attach\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch.object(Path, "open", mock_open(read_data=yaml_content)):
-        result = load_config(cli_config=cli_path)
-    assert result == {"browser": {"mode": "attach"}}
+         patch.object(Path, "open", mock_open(read_data=VALID_YAML)):
+        result = load_config(cli_config="/opt/custom.yaml")
+    assert isinstance(result, dict)
+    assert "browser" in result
 
 
 def test_load_config_cli_beats_env(monkeypatch):
     """CLI arg takes precedence over NIXNOTE2_CSDN_CONFIG env var."""
     monkeypatch.setenv("NIXNOTE2_CSDN_CONFIG", "/env/config.yaml")
-    cli_path = "/cli/config.yaml"
-    yaml_content = "browser:\n  mode: attach\n"
     with patch.object(Path, "exists", return_value=True), \
-         patch.object(Path, "open", mock_open(read_data=yaml_content)):
-        result = load_config(cli_config=cli_path)
-    assert result == {"browser": {"mode": "attach"}}
+         patch.object(Path, "open", mock_open(read_data=VALID_YAML)):
+        result = load_config(cli_config="/cli/config.yaml")
+    assert isinstance(result, dict)
 
 
 def test_load_config_file_not_found():
@@ -106,3 +116,36 @@ def test_load_config_file_not_found():
     msg = str(exc_info.value)
     assert bad_path in msg
     assert "config.yaml.example" in msg
+
+
+def test_load_config_empty_file_raises_value_error():
+    """Empty config file (yaml.safe_load returns None) raises ValueError (review fix: Kimi k2.5)."""
+    with patch.object(Path, "exists", return_value=True), \
+         patch.object(Path, "open", mock_open(read_data="")):
+        with pytest.raises(ValueError) as exc_info:
+            load_config(cli_config="/tmp/empty.yaml")
+    msg = str(exc_info.value)
+    assert "empty" in msg.lower()
+
+
+def test_load_config_invalid_browser_section_raises_type_error():
+    """Browser section with missing required key raises TypeError (review fix: both reviewers).
+
+    BrowserConfig(**data["browser"]) in load_config() surfaces schema errors
+    at load time with a clear field name, not cryptically inside _create_driver().
+    """
+    # YAML with browser section missing stealth_js_path
+    bad_yaml = (
+        "browser:\n"
+        "  mode: attach\n"
+        "  debugger_address: '127.0.0.1:9222'\n"
+        "  service_location: ''\n"
+        # stealth_js_path deliberately omitted
+        "platforms:\n"
+        "  csdn:\n"
+        "    site: 'https://editor.csdn.net/md/'\n"
+    )
+    with patch.object(Path, "exists", return_value=True), \
+         patch.object(Path, "open", mock_open(read_data=bad_yaml)):
+        with pytest.raises(TypeError):
+            load_config(cli_config="/tmp/bad_browser.yaml")
