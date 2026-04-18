@@ -164,6 +164,21 @@ def test_open_browser_does_not_quit():
     mock_driver.quit.assert_not_called()
 
 
+def test_open_browser_launch_cleans_tmp_profile_on_exit():
+    """open_browser() in launch mode calls shutil.rmtree on the temp profile at context exit.
+
+    Verifies the normal-exit cleanup path: _create_driver sets _nixnote2_tmp_profile,
+    open_browser's finally reads it and removes the directory.
+    """
+    mock_driver = MagicMock()
+    mock_driver._nixnote2_tmp_profile = "/tmp/chrome-nixnote2-test"
+    with patch("nixnote2_csdn.browser._create_driver", return_value=mock_driver), \
+         patch("nixnote2_csdn.browser.shutil.rmtree") as mock_rmtree:
+        with open_browser(MINIMAL_CONFIG):
+            pass
+    mock_rmtree.assert_called_once_with("/tmp/chrome-nixnote2-test", ignore_errors=True)
+
+
 def test_create_driver_launch_sets_user_data_dir():
     """_create_driver in launch mode adds --user-data-dir argument (review fix: Kimi k2.5).
 
@@ -189,9 +204,33 @@ def test_create_driver_launch_sets_user_data_dir():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
          patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"):
-        _create_driver(config)
+        result_driver = _create_driver(config)
 
     # Verify --user-data-dir was added to ChromeOptions
     assert captured_options, "webdriver.Chrome was not called with options"
     args_list = captured_options[0].arguments
     assert any("--user-data-dir=/tmp/chrome-nixnote2-test" in arg for arg in args_list)
+    # Verify _nixnote2_tmp_profile set — open_browser() cleanup depends on this attribute
+    assert getattr(result_driver, "_nixnote2_tmp_profile", None) == "/tmp/chrome-nixnote2-test"
+
+
+def test_create_driver_launch_cleans_up_tmp_profile_on_chrome_failure():
+    """Temp profile cleaned up if webdriver.Chrome() raises in launch mode.
+
+    open_browser()'s finally block never executes when _create_driver raises,
+    so _create_driver itself must clean up in the error path.
+    """
+    config = {
+        "browser": {
+            "mode": "launch",
+            "debugger_address": "",
+            "service_location": "",
+            "stealth_js_path": "",
+        }
+    }
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=WebDriverException("no chromedriver")), \
+         patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"), \
+         patch("nixnote2_csdn.browser.shutil.rmtree") as mock_rmtree:
+        with pytest.raises(WebDriverException):
+            _create_driver(config)
+    mock_rmtree.assert_called_once_with("/tmp/chrome-nixnote2-test", ignore_errors=True)

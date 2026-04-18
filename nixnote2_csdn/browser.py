@@ -55,11 +55,17 @@ def _create_driver(config: dict) -> webdriver.Chrome:
         tmp_profile = tempfile.mkdtemp(prefix="chrome-nixnote2-")
         options.add_argument(f"--user-data-dir={tmp_profile}")
         options.add_argument("--remote-debugging-port=9222")
-        driver = (
-            webdriver.Chrome(service=service, options=options)
-            if service
-            else webdriver.Chrome(options=options)
-        )
+        try:
+            driver = (
+                webdriver.Chrome(service=service, options=options)
+                if service
+                else webdriver.Chrome(options=options)
+            )
+        except Exception:
+            # Clean up temp profile if Chrome fails to start — open_browser()'s finally
+            # never runs when _create_driver itself raises.
+            shutil.rmtree(tmp_profile, ignore_errors=True)
+            raise
         # Store tmp_profile on the driver for cleanup in open_browser()
         driver._nixnote2_tmp_profile = tmp_profile  # type: ignore[attr-defined]
 
@@ -141,7 +147,8 @@ def check_login(driver: webdriver.Chrome, platform: str, config: dict) -> bool:
     a publishing tab, never during a publishing flow (Pitfall 4 in RESEARCH.md).
 
     Uses a 5-second element wait after a 15-second page load timeout. The page
-    load timeout prevents indefinite hangs on slow network responses.
+    load timeout prevents indefinite hangs on slow network responses. Note: this
+    call sets driver.page_load_timeout to 15s permanently for the session.
 
     Only TimeoutException is caught (review fix — both reviewers, MEDIUM): other
     exceptions (WebDriverException, KeyError) indicate real failures and should
