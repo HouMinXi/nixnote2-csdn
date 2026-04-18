@@ -60,11 +60,15 @@ One command turns a NixNote2 note into a published blog post with all images int
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Wrapper pattern over fork | Avoid GPL contamination, upstream dependency, maintenance burden | — Pending |
-| CSDN CDN for images over third-party | User requirement: "图床网站挂了博客就丑了" — platform CDN is permanent | — Pending |
-| YARLE for .enex→Markdown | Mature converter with image extraction; pandoc as fallback | — Pending |
-| Draft mode default | User preference: manual confirmation before final publish | — Pending |
-| v1 supports CSDN + Juejin + Zhihu | User requested all three platforms in initial version | — Pending |
+| Wrapper pattern over fork | Avoid GPL contamination, upstream dependency, maintenance burden | Implemented Phase 1-3 |
+| CSDN CDN for images over third-party | User requirement: "图床网站挂了博客就丑了" — platform CDN is permanent | Active (Phase 4) |
+| Direct SQLite + lxml + markdownify, NOT YARLE | YARLE needs .enex + Node.js; direct SQLite is headless and faster | Implemented Phase 2 |
+| Draft mode default | User preference: manual confirmation before final publish | — Pending Phase 5 |
+| v1 supports CSDN + Juejin + Zhihu | User requested all three platforms in initial version | — Pending Phase 5-7 |
+| selenium==4.43.0 pinned (==) | Must match blog-auto-publishing-tools upstream exactly | Implemented Phase 3 |
+| yaml.safe_load only, no yaml.load | T-03-02-01: safe_load rejects !!python/object code-exec tags | Implemented Phase 3 |
+| No driver.quit() in open_browser() | Chrome debug session must persist across publishing calls (D-02a) | Implemented Phase 3 |
+| CSS selectors in config.yaml, never in Python source (ROBU-01) | Selector changes require config edit, not code change | Implemented Phase 3 |
 
 ## Evolution
 
