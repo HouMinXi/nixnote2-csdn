@@ -85,3 +85,34 @@ class EnmlConversionError(Exception):
         self.enml_snippet = enml_snippet[:200]
         self.reason = reason
         super().__init__(f"ENML conversion failed: {reason}\nSnippet: {self.enml_snippet}")
+
+
+class NotLoggedInError(Exception):
+    """Raised when the browser session is not logged in to a publishing platform.
+
+    Instructs the user to log in manually in Chrome before retrying.
+    Never auto-retries or attempts auto-login (D-03c).
+    """
+
+    def __init__(self, platform: str):
+        self.platform = platform
+        super().__init__(
+            f"Not logged in to {platform}. "
+            f"Open Chrome, log in manually, then retry.\n"
+            f"Chrome launch command: "
+            f"google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug"
+        )
+
+
+@dataclass
+class BrowserConfig:
+    """Validated browser configuration extracted from config.yaml (D-01b).
+
+    service_location: empty string means Selenium Manager auto-detects ChromeDriver.
+    stealth_js_path: empty string means skip stealth.js injection (D-05b).
+    """
+
+    mode: str               # "attach" | "launch"
+    debugger_address: str   # e.g., "127.0.0.1:9222"
+    service_location: str   # "" = Selenium Manager auto-detect
+    stealth_js_path: str    # "" = skip injection
