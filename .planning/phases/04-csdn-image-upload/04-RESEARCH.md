@@ -759,7 +759,9 @@ def apply_cdn_urls(markdown: str, result: UploadResult) -> str:
 
 ---
 
-## Open Questions
+## Open Questions (Resolved During Wave 0 Execution)
+
+> These questions are answered by Plan 01 Task 2 (Live DOM Inspection checkpoint). Answers are recorded in 04-01-SUMMARY.md after Wave 0 execution.
 
 1. **What is the exact XPath/CSS selector for the CSDN editor toolbar's inline image upload `<input type="file">`?**
    - What we know: CSDN editor uses Vue + Element UI; cover image uses `el-upload__input`; inline image toolbar is a separate DOM region
