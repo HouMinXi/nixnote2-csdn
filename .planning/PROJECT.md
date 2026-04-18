@@ -12,17 +12,18 @@ One command turns a NixNote2 note into a published blog post with all images int
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Extract note by LID from NixNote2 SQLite (title, ENML, tags, timestamps) — Phase 1
+- ✓ Search notes by keyword via FTS4 (prefix match: "python" finds "python3", "python3-pip") — Phase 1
+- ✓ List notes by notebook with nested stack hierarchy (201 notebooks, 27 stacks) — Phase 1
+- ✓ Read-only SQLite access (no GUI locking during concurrent reads) — Phase 1
 
 ### Active
 
-- [ ] Export NixNote2 note by LID to .enex format with embedded images
-- [ ] Convert .enex to Markdown + extracted image files via YARLE
+- [ ] Convert ENML content to Markdown (lxml + markdownify, direct from SQLite — no YARLE)
+- [ ] Extract inline images from NixNote2 SQLite resource store, preserve ASCII art as fenced code
 - [ ] Upload local images to CSDN CDN via Selenium browser automation
 - [ ] Publish Markdown article to CSDN with images replaced by CDN URLs
 - [ ] Support draft mode (publish as draft, manual confirmation before final publish)
-- [ ] Search notes by keyword in NixNote2 SQLite
-- [ ] List notes in a NixNote2 notebook
 - [ ] Publish to Juejin (v1 multi-platform)
 - [ ] Publish to Zhihu (v1 multi-platform)
 - [ ] Claude Code skill `/nixnote2-export` for one-command workflow
@@ -82,4 +83,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-17 after initialization*
+*Last updated: 2026-04-18 after Phase 1 completion*
