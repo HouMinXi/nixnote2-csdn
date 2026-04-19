@@ -17,6 +17,46 @@ platforms:
     image_upload_button: "//button[@data-title='图片 – Ctrl+Shift+G']"  # confirmed Wave 0 DOM inspection (2026-04-18); data-title attr is stable — click this FIRST before send_keys to file input
     image_upload_input: "//input[@type='file' and contains(@accept,'image/png')]"  # confirmed Wave 0 DOM inspection; only present after image_upload_button is clicked
     publish_btn: "//button[contains(@class,'btn-publish') and contains(text(),'发布文章')]"
+
+    # --- Phase 5: CSDN Publishing metadata panel selectors ---
+    # Wave 0 DOM inspection required before Plan 05-02: verify all XPaths below
+    # in the live CSDN editor metadata panel. Update save_as_draft_btn with confirmed value.
+
+    # Tags metadata panel (D-01c — tags from NoteData.tags)
+    add_tag_btn: "//div[@class='mark_selection']//button[@class='tag__btn-tag' and contains(text(),'添加文章标签')]"
+    tags_input: "//div[@class='mark_selection_box']//input[contains(@placeholder,'请输入文字搜索')]"
+    tags_close_btn: "//div[@class='mark_selection_box']//button[@title='关闭']"
+
+    # Categories metadata panel (D-01d — categories from config.yaml platforms.csdn.categories)
+    add_category_btn: "//div[@id='tagList']//button[@class='tag__btn-tag' and contains(text(),'新建分类专栏')]"
+    # {category} is a Python .format() placeholder — Python substitutes the value at runtime
+    # The category string must EXACTLY match the name of the CSDN specialist column in "我的专栏"
+    category_checkbox_tmpl: "//input[@type='checkbox' and @value='{category}']/.."
+    category_close_btn: "//div[@class='tag__options-content']//button[@class='modal__close-button button' and @title='关闭']"
+
+    # Visibility selector (D-01e — visibility from config.yaml platforms.csdn.visibility)
+    # {visibility} is a Python .format() placeholder
+    visibility_label_tmpl: "//div[@class='switch-box']//label[contains(text(),'{visibility}')]"
+    # Parent of the visibility label — includes /.. parent step so find() can click it directly
+    visibility_parent_selector_tmpl: "//div[@class='switch-box']//label[contains(text(),'{visibility}')]/.."
+
+    # Summary textarea (D-01f — summary from config.yaml platforms.csdn.summary)
+    summary_input: "//div[@class='desc-box']//textarea[contains(@placeholder,'摘要：会在推荐、列表等场景外露')]"
+
+    # Draft save button — MUST be confirmed via Wave 0 live DOM inspection (D-02b, D-02c)
+    # Candidate XPath (unconfirmed — update with Wave 0 result before running Plan 05-02):
+    save_as_draft_btn: "//div[contains(@class,'modal__button-bar')]//button[contains(text(),'存为草稿')]"
+
+    # Phase 5 metadata values (D-01d, D-01e, D-01f)
+    # categories: list of CSDN specialist column names
+    # WARNING: each name must EXACTLY match CSDN's "我的专栏" page column name (Chinese string)
+    categories:
+      - 程序那些事
+    # visibility: one of: "全部可见" | "仅我可见" | "粉丝可见" | "VIP可见"
+    visibility: "粉丝可见"
+    # summary: fixed per-project summary string shown in CSDN article list
+    summary: ""
+
   juejin:
     site: "https://juejin.cn/editor/drafts/new"
     login_indicator: "//button[contains(@class,'send-button')]"
