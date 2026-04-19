@@ -43,8 +43,8 @@ MINIMAL_CONFIG = {
             "image_upload_input": "//input[@type='file' and contains(@accept,'image/png')]",
             # XPath (find() uses By.XPATH); innerText attribute confirmed via DOM inspection
             "content_area": "//div[contains(@class,'cledit-section')]",
-            # TBD: confirm exact XPath via DOM inspection — clicked before send_keys
-            "image_upload_button": "//div[contains(@class,'toolbar')]//button[.//*[@title='图片']]",
+            # confirmed Wave 0 DOM inspection (2026-04-18): data-title attr
+            "image_upload_button": "//button[@data-title='图片 – Ctrl+Shift+G']",
         }
     }
 }
