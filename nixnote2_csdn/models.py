@@ -29,6 +29,7 @@ class SearchResult:
     lid: int
     title: str
     notebook: str = ""
+    tags: list[str] = field(default_factory=list)  # Phase 6 — populated by search_notes()/list_notes_by_notebook()
 
 
 @dataclass
@@ -143,10 +144,13 @@ class PublishResult:
     draft_url: Browser URL after draft save (e.g., https://editor.csdn.net/md/?articleId=...)
                None if URL extraction fails (D-04d) — success is confirmed by no exception raised.
     title: NoteData.title used for this publish (for caller logging / display).
+    failed_images: image filenames that failed upload (Phase 6 D-04d) — CLI checks this field;
+                   if non-empty, prints list and calls click.confirm(default=False).
     """
 
     draft_url: str | None
     title: str
+    failed_images: list[str] = field(default_factory=list)  # Phase 6 D-04d — image filenames that failed upload
 
 
 @dataclass
@@ -167,3 +171,4 @@ class BrowserConfig:
     debugger_address: str   # e.g., "127.0.0.1:9222"
     service_location: str   # "" = Selenium Manager auto-detect
     stealth_js_path: str    # "" = skip injection
+    chrome_profile_dir: str = ""  # Phase 6 D-03b — "" = ephemeral temp profile (legacy); non-empty = persistent

@@ -4,6 +4,7 @@ import logging
 import shutil
 import tempfile
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Generator
 
 from selenium import webdriver
@@ -51,23 +52,36 @@ def _create_driver(config: dict) -> webdriver.Chrome:
         )
 
     elif browser["mode"] == "launch":
-        # review fix (Kimi k2.5): service_location mirrored from attach mode
-        tmp_profile = tempfile.mkdtemp(prefix="chrome-nixnote2-")
-        options.add_argument(f"--user-data-dir={tmp_profile}")
-        options.add_argument("--remote-debugging-port=9222")
-        try:
+        chrome_profile_dir = browser.get("chrome_profile_dir", "")
+        if chrome_profile_dir:
+            # D-03c: persistent profile — CSDN login cookies survive across CLI sessions
+            profile_path = Path(chrome_profile_dir).expanduser()
+            profile_path.mkdir(parents=True, exist_ok=True)
+            options.add_argument(f"--user-data-dir={profile_path}")
+            options.add_argument("--remote-debugging-port=9222")
             driver = (
                 webdriver.Chrome(service=service, options=options)
                 if service
                 else webdriver.Chrome(options=options)
             )
-        except Exception:
-            # Clean up temp profile if Chrome fails to start — open_browser()'s finally
-            # never runs when _create_driver itself raises.
-            shutil.rmtree(tmp_profile, ignore_errors=True)
-            raise
-        # Store tmp_profile on the driver for cleanup in open_browser()
-        driver._nixnote2_tmp_profile = tmp_profile  # type: ignore[attr-defined]
+            # DO NOT set driver._nixnote2_tmp_profile — persistent dir must never be deleted
+        else:
+            # Legacy: ephemeral temp profile (backward compatible with old config.yaml)
+            tmp_profile = tempfile.mkdtemp(prefix="chrome-nixnote2-")
+            options.add_argument(f"--user-data-dir={tmp_profile}")
+            options.add_argument("--remote-debugging-port=9222")
+            try:
+                driver = (
+                    webdriver.Chrome(service=service, options=options)
+                    if service
+                    else webdriver.Chrome(options=options)
+                )
+            except Exception:
+                # Clean up temp profile if Chrome fails to start
+                shutil.rmtree(tmp_profile, ignore_errors=True)
+                raise
+            # Store tmp_profile as sentinel for open_browser() cleanup
+            driver._nixnote2_tmp_profile = tmp_profile  # type: ignore[attr-defined]
 
     else:
         raise ValueError(

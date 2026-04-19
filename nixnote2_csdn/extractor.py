@@ -114,7 +114,7 @@ def search_notes(
     try:
         cur = conn.execute(
             """
-            SELECT DISTINCT n.lid, n.title, n.notebook
+            SELECT DISTINCT n.lid, n.title, n.notebook, n.tags
             FROM SearchIndex si
             JOIN NoteTable n ON si.lid = n.lid
             WHERE si.content MATCH ?
@@ -126,7 +126,10 @@ def search_notes(
         )
         return [
             SearchResult(
-                lid=r["lid"], title=r["title"], notebook=r["notebook"] or ""
+                lid=r["lid"],
+                title=r["title"],
+                notebook=r["notebook"] or "",
+                tags=[t.strip() for t in r["tags"].split(",") if t.strip()] if r["tags"] else [],
             )
             for r in cur.fetchall()
         ]
@@ -186,7 +189,7 @@ def list_notes_by_notebook(
     """
     cur = conn.execute(
         """
-        SELECT n.lid, n.title, n.notebook
+        SELECT n.lid, n.title, n.notebook, n.tags
         FROM NoteTable n
         WHERE n.notebook = ?
           AND n.dateDeleted = 0
@@ -196,7 +199,10 @@ def list_notes_by_notebook(
     )
     return [
         SearchResult(
-            lid=r["lid"], title=r["title"], notebook=r["notebook"] or ""
+            lid=r["lid"],
+            title=r["title"],
+            notebook=r["notebook"] or "",
+            tags=[t.strip() for t in r["tags"].split(",") if t.strip()] if r["tags"] else [],
         )
         for r in cur.fetchall()
     ]

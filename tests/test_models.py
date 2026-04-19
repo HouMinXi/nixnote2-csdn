@@ -154,7 +154,7 @@ def test_browser_config_instantiation_launch_mode():
     assert cfg.stealth_js_path == "/home/user/stealth.js"
 
 
-def test_browser_config_has_four_fields():
-    """BrowserConfig has exactly four fields: mode, debugger_address, service_location, stealth_js_path."""
+def test_browser_config_has_five_fields():
+    """BrowserConfig has exactly five fields: mode, debugger_address, service_location, stealth_js_path, chrome_profile_dir (Phase 6 D-03b)."""
     fields = set(BrowserConfig.__dataclass_fields__.keys())
-    assert fields == {"mode", "debugger_address", "service_location", "stealth_js_path"}
+    assert fields == {"mode", "debugger_address", "service_location", "stealth_js_path", "chrome_profile_dir"}
