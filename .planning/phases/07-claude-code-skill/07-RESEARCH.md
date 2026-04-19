@@ -651,21 +651,24 @@ fi
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **nixnote2-pub script generation (Wave 0 prerequisite)**
+1. **nixnote2-pub script generation (Wave 0 prerequisite)** (RESOLVED)
    - What we know: The nixnote2-pub console script was never generated due to stale egg-info.
    - What's unclear: Whether `pip install -e .` will succeed (previous dry-run failed with setuptools build error). Alternatively, `python3 -m nixnote2_csdn.cli` works but is less ergonomic.
    - Recommendation: Plan Wave 0 must include: attempt `pip install -e /home/houminxi/code/nixnote2-csdn`; if it fails, document `python3 -m nixnote2_csdn.cli` as the substitute in pre-check.
+   - RESOLVED: 07-01-PLAN.md Task 1 includes three-option approach analysis (A: pip install -e ., B: manual script stub, C: python3 -m fallback) and selects A with fallback to B then C.
 
-2. **SKILL.md `user_invocable` field name**
+2. **SKILL.md `user_invocable` field name** (RESOLVED)
    - What we know: nixnote2-writer uses `user_invocable: true`.
    - What's unclear: Whether Claude Code treats this as a required field or just a convention in this workspace's skills.
    - Recommendation: Follow nixnote2-writer exactly — it is the established working pattern.
+   - RESOLVED: `user_invocable: true` confirmed required; 07-02-PLAN.md SKILL.md includes this field in frontmatter.
 
-3. **Maximum results count (Claude's Discretion)**
+3. **Maximum results count (Claude's Discretion)** (RESOLVED)
    - What we know: The skill should show a manageable numbered list.
    - Recommendation: Default LIMIT 20 in SQL, but display max 10 in numbered list and offer "搜索更多" if there are more. This matches typical UX for interactive CLI tools.
+   - RESOLVED: 07-02-PLAN.md Task 2 SKILL.md implements LIMIT 20 in SQL with max 10 display and overflow message — matches recommendation.
 
 ---
 
@@ -841,10 +844,10 @@ This phase has minimal security surface — it reads from a local SQLite file (r
 | Pitfalls | HIGH | All pitfalls verified from live system inspection |
 | SKILL.md format | HIGH | Verified from working nixnote2-writer reference |
 
-### Open Questions
+### Open Questions (RESOLVED)
 
-- Whether `pip install -e .` can be fixed to generate nixnote2-pub script (setuptools build error observed during research)
-- Maximum results display count (Claude's Discretion — recommend 10 with "搜索更多" option)
+- Whether `pip install -e .` can be fixed to generate nixnote2-pub script (setuptools build error observed during research) — RESOLVED: 07-01-PLAN.md includes three-option fallback analysis (A: pip install -e ., B: manual stub, C: python3 -m fallback).
+- Maximum results display count (Claude's Discretion — recommend 10 with "搜索更多" option) — RESOLVED: SKILL.md implements LIMIT 20 in SQL, display max 10 with overflow message.
 
 ### Ready for Planning
 
