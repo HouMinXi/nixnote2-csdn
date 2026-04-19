@@ -156,7 +156,7 @@ def test_partial_failure_prompts_user():
     """When publish_to_csdn returns a PublishResult with failed_images non-empty,
     CLI prompts user with [y/N] (D-04d). Test: user inputs 'y', publish continues
     and CLI exits 0."""
-    runner = CliRunner(mix_stderr=False, input="y\n")
+    runner = CliRunner(mix_stderr=False)
     url = "https://editor.csdn.net/md/?articleId=42"
     # PublishResult signals partial failure via failed_images field
     publish_result = PublishResult(
@@ -170,13 +170,13 @@ def test_partial_failure_prompts_user():
          patch("nixnote2_csdn.cli.publish_to_csdn", return_value=publish_result):
         mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
-        result = runner.invoke(cli, ["publish", "42"])
+        result = runner.invoke(cli, ["publish", "42"], input="y\n")
     assert result.exit_code == 0, result.output
     assert url in result.stdout
 
 def test_partial_failure_abort_on_no():
     """When partial failure prompt gets 'n', CLI prints '已取消' and exits 1 (D-04d)."""
-    runner = CliRunner(mix_stderr=False, input="n\n")
+    runner = CliRunner(mix_stderr=False)
     publish_result = PublishResult(
         draft_url="https://editor.csdn.net/md/?articleId=42",
         title="T",
@@ -188,7 +188,7 @@ def test_partial_failure_abort_on_no():
          patch("nixnote2_csdn.cli.publish_to_csdn", return_value=publish_result):
         mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
-        result = runner.invoke(cli, ["publish", "42"])
+        result = runner.invoke(cli, ["publish", "42"], input="n\n")
     assert result.exit_code == 1
     combined = (result.output or "") + (result.stderr or "")
     assert "已取消" in combined
@@ -199,7 +199,7 @@ def test_partial_failure_abort_on_no():
 
 def test_not_logged_in_triggers_login_prompt():
     """When NotLoggedInError is raised, CLI navigates to login page and prompts user (D-03d)."""
-    runner = CliRunner(mix_stderr=False, input="\n")
+    runner = CliRunner(mix_stderr=False)
     mock_driver = MagicMock()
     url = "https://editor.csdn.net/md/?articleId=1"
     # First call raises NotLoggedInError; second (retry) returns PublishResult
@@ -213,7 +213,7 @@ def test_not_logged_in_triggers_login_prompt():
          patch("nixnote2_csdn.cli.publish_to_csdn", side_effect=publish_side_effects):
         mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
-        result = runner.invoke(cli, ["publish", "42"])
+        result = runner.invoke(cli, ["publish", "42"], input="\n")
     # After retry succeeds, exit code must be 0
     assert result.exit_code == 0, result.output
     # Login navigation must have been called on the driver
@@ -221,7 +221,7 @@ def test_not_logged_in_triggers_login_prompt():
 
 def test_login_retry_on_success():
     """After login prompt and Enter, publish_to_csdn is retried once and succeeds (D-03d)."""
-    runner = CliRunner(mix_stderr=False, input="\n")
+    runner = CliRunner(mix_stderr=False)
     mock_driver = MagicMock()
     url = "https://editor.csdn.net/md/?articleId=42"
     publish_side_effects = [
@@ -234,7 +234,7 @@ def test_login_retry_on_success():
          patch("nixnote2_csdn.cli.publish_to_csdn", side_effect=publish_side_effects):
         mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
-        result = runner.invoke(cli, ["publish", "42"])
+        result = runner.invoke(cli, ["publish", "42"], input="\n")
     assert url in result.stdout
 
 # ---------------------------------------------------------------------------
