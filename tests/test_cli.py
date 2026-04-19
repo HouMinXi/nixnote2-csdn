@@ -1,0 +1,256 @@
+"""Tests for nixnote2_csdn.cli — Click CLI subcommands (INTF-01, INTF-03).
+
+Wave 0: All tests are RED (ImportError on 'from nixnote2_csdn.cli import cli')
+until Plan 06-02 creates nixnote2_csdn/cli.py.
+"""
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+from click.testing import CliRunner
+
+# Import under test — will cause ImportError / collection failure until Plan 06-02 creates cli.py
+from nixnote2_csdn.cli import cli  # noqa: E402
+
+from nixnote2_csdn.models import (
+    DraftSaveError,
+    NotLoggedInError,
+    PublishResult,
+    SearchResult,
+    UploadResult,
+)
+
+# ---------------------------------------------------------------------------
+# Shared config fixture — minimal keys accessed by cli.py subcommands
+# ---------------------------------------------------------------------------
+
+MINIMAL_CONFIG = {
+    "browser": {
+        "mode": "attach",
+        "debugger_address": "127.0.0.1:9222",
+        "service_location": "",
+        "stealth_js_path": "",
+        "chrome_profile_dir": "",
+    },
+    "platforms": {
+        "csdn": {
+            "site": "https://editor.csdn.net/md/",
+            "login_indicator": "//div[@class='article-bar']",
+        }
+    },
+}
+
+# ---------------------------------------------------------------------------
+# INTF-01: search subcommand
+# ---------------------------------------------------------------------------
+
+def test_search_returns_table():
+    """nixnote2-pub search <kw> exits 0 and prints a rich table with LID/Title/Tags/Notebook (D-02b)."""
+    runner = CliRunner(mix_stderr=False)
+    mock_results = [
+        SearchResult(lid=42, title="Virtio Driver", notebook="Kernel", tags=["virtio", "linux"])
+    ]
+    with patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_nixnote_db") as mock_open, \
+         patch("nixnote2_csdn.cli.search_notes", return_value=mock_results):
+        mock_open.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_open.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["search", "virtio"])
+    assert result.exit_code == 0, result.output
+    assert "Virtio Driver" in result.stdout
+    assert "42" in result.stdout
+
+def test_list_returns_table():
+    """nixnote2-pub list <notebook> exits 0 and prints a rich table with LID/Title/Tags (D-02c)."""
+    runner = CliRunner(mix_stderr=False)
+    mock_results = [
+        SearchResult(lid=10, title="OVS Note", notebook="Networking", tags=["ovs"])
+    ]
+    with patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_nixnote_db") as mock_open, \
+         patch("nixnote2_csdn.cli.list_notes_by_notebook", return_value=mock_results):
+        mock_open.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_open.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["list", "Networking"])
+    assert result.exit_code == 0, result.output
+    assert "OVS Note" in result.stdout
+    assert "10" in result.stdout
+
+# ---------------------------------------------------------------------------
+# INTF-01 + INTF-03: publish subcommand
+# ---------------------------------------------------------------------------
+
+def test_publish_happy_path():
+    """nixnote2-pub publish <lid> --platform csdn exits 0 when pipeline succeeds (INTF-01)."""
+    runner = CliRunner(mix_stderr=False)
+    publish_result = PublishResult(draft_url="https://editor.csdn.net/md/?articleId=999", title="T")
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", return_value=publish_result):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42", "--platform", "csdn"])
+    assert result.exit_code == 0, result.output
+
+def test_publish_prints_url():
+    """nixnote2-pub publish prints the draft URL on stdout after success (INTF-03)."""
+    runner = CliRunner(mix_stderr=False)
+    url = "https://editor.csdn.net/md/?articleId=160312019"
+    publish_result = PublishResult(draft_url=url, title="T")
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", return_value=publish_result):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42"])
+    assert url in result.stdout
+
+def test_publish_platform_default_csdn():
+    """nixnote2-pub publish <lid> with no --platform flag defaults to csdn (D-01d)."""
+    runner = CliRunner(mix_stderr=False)
+
+    def fake_publish(lid, driver, config, db_path, output_dir):
+        # Verify platform is csdn (config keys accessed by publisher)
+        assert "csdn" in config.get("platforms", {})
+        return PublishResult(draft_url="https://editor.csdn.net/md/?articleId=1", title="T")
+
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", side_effect=fake_publish):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42"])
+    assert result.exit_code == 0, result.output
+
+# ---------------------------------------------------------------------------
+# D-04a/b: Error UX
+# ---------------------------------------------------------------------------
+
+def test_error_clean_message_no_traceback():
+    """Without --verbose, errors show a clean one-line message and no Python traceback (D-04a)."""
+    runner = CliRunner(mix_stderr=False)
+    with patch("nixnote2_csdn.cli.resolve_db_path", side_effect=FileNotFoundError("no db")):
+        result = runner.invoke(cli, ["search", "anything"])
+    assert result.exit_code == 1
+    assert "Traceback" not in result.output
+    assert "Traceback" not in (result.stderr or "")
+
+def test_error_verbose_shows_traceback():
+    """With --verbose, the full Python traceback is printed before the clean message (D-04b)."""
+    runner = CliRunner(mix_stderr=False)
+    with patch("nixnote2_csdn.cli.resolve_db_path", side_effect=FileNotFoundError("no db")):
+        result = runner.invoke(cli, ["--verbose", "search", "anything"])
+    assert result.exit_code == 1
+    # --verbose must show traceback; stderr or stdout depending on impl
+    combined = (result.output or "") + (result.stderr or "")
+    assert "Traceback" in combined or "FileNotFoundError" in combined
+
+# ---------------------------------------------------------------------------
+# D-04d: Partial image failure prompt
+# ---------------------------------------------------------------------------
+
+def test_partial_failure_prompts_user():
+    """When publish_to_csdn returns a PublishResult with failed_images non-empty,
+    CLI prompts user with [y/N] (D-04d). Test: user inputs 'y', publish continues
+    and CLI exits 0."""
+    runner = CliRunner(mix_stderr=False, input="y\n")
+    url = "https://editor.csdn.net/md/?articleId=42"
+    # PublishResult signals partial failure via failed_images field
+    publish_result = PublishResult(
+        draft_url=url,
+        title="T",
+        failed_images=["abc123.png", "def456.png"],
+    )
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", return_value=publish_result):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42"])
+    assert result.exit_code == 0, result.output
+    assert url in result.stdout
+
+def test_partial_failure_abort_on_no():
+    """When partial failure prompt gets 'n', CLI prints '已取消' and exits 1 (D-04d)."""
+    runner = CliRunner(mix_stderr=False, input="n\n")
+    publish_result = PublishResult(
+        draft_url="https://editor.csdn.net/md/?articleId=42",
+        title="T",
+        failed_images=["abc123.png"],
+    )
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", return_value=publish_result):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42"])
+    assert result.exit_code == 1
+    combined = (result.output or "") + (result.stderr or "")
+    assert "已取消" in combined
+
+# ---------------------------------------------------------------------------
+# D-03d: Login flow
+# ---------------------------------------------------------------------------
+
+def test_not_logged_in_triggers_login_prompt():
+    """When NotLoggedInError is raised, CLI navigates to login page and prompts user (D-03d)."""
+    runner = CliRunner(mix_stderr=False, input="\n")
+    mock_driver = MagicMock()
+    url = "https://editor.csdn.net/md/?articleId=1"
+    # First call raises NotLoggedInError; second (retry) returns PublishResult
+    publish_side_effects = [
+        NotLoggedInError("csdn"),
+        PublishResult(draft_url=url, title="T"),
+    ]
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", side_effect=publish_side_effects):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42"])
+    # After retry succeeds, exit code must be 0
+    assert result.exit_code == 0, result.output
+    # Login navigation must have been called on the driver
+    mock_driver.get.assert_called_with("https://csdn.net/login")
+
+def test_login_retry_on_success():
+    """After login prompt and Enter, publish_to_csdn is retried once and succeeds (D-03d)."""
+    runner = CliRunner(mix_stderr=False, input="\n")
+    mock_driver = MagicMock()
+    url = "https://editor.csdn.net/md/?articleId=42"
+    publish_side_effects = [
+        NotLoggedInError("csdn"),
+        PublishResult(draft_url=url, title="T"),
+    ]
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", side_effect=publish_side_effects):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42"])
+    assert url in result.stdout
+
+# ---------------------------------------------------------------------------
+# D-05d: --db flag
+# ---------------------------------------------------------------------------
+
+def test_db_path_override_with_flag():
+    """--db /custom/path.db is passed to resolve_db_path() for all subcommands (D-05d)."""
+    runner = CliRunner(mix_stderr=False)
+    captured_db_arg = []
+
+    def fake_resolve(db):
+        captured_db_arg.append(db)
+        raise FileNotFoundError("intentional stop")
+
+    with patch("nixnote2_csdn.cli.resolve_db_path", side_effect=fake_resolve):
+        result = runner.invoke(cli, ["search", "--db", "/custom/nixnote.db", "kw"])
+    assert result.exit_code == 1
+    assert captured_db_arg == ["/custom/nixnote.db"]

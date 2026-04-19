@@ -11,9 +11,16 @@ authors = [
     {name = "Minxi Hou", email = "houminxi@gmail.com"},
 ]
 
+[project.dependencies]
+click = ">=8.1"
+rich = ">=13.0"
+
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 browser = ["selenium==4.43.0", "PyYAML>=6.0.2"]
+
+[project.scripts]
+nixnote2-pub = "nixnote2_csdn.cli:cli"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
