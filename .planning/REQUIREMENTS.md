@@ -18,10 +18,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Publishing
 
-- [ ] **PUBL-01**: User can publish a Markdown article to CSDN with all inline images uploaded to CSDN CDN
+- [x] **PUBL-01**: User can publish a Markdown article to CSDN with all inline images uploaded to CSDN CDN
 - [ ] **PUBL-02**: User can publish a Markdown article to Juejin with all inline images uploaded to Juejin CDN
 - [ ] **PUBL-03**: User can publish an article to Zhihu with all inline images uploaded to Zhihu CDN (HTML format)
-- [ ] **PUBL-04**: Articles are published as drafts by default; user must manually confirm final publish on platform
+- [x] **PUBL-04**: Articles are published as drafts by default; user must manually confirm final publish on platform
 
 ### Image Upload
 
@@ -86,10 +86,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXPO-04 | Phase 1: Note Extraction | Complete |
 | EXPO-05 | Phase 1: Note Extraction | Complete |
 | EXPO-06 | Phase 2: ENML-to-Markdown Conversion | Complete |
-| PUBL-01 | Phase 5: CSDN Publishing | Pending |
+| PUBL-01 | Phase 5: CSDN Publishing | Complete |
 | PUBL-02 | Phase 6: Juejin Publishing | Pending |
 | PUBL-03 | Phase 7: Zhihu Publishing | Pending |
-| PUBL-04 | Phase 5: CSDN Publishing | Pending |
+| PUBL-04 | Phase 5: CSDN Publishing | Complete |
 | IMGU-01 | Phase 4: CSDN Image Upload | Complete |
 | IMGU-02 | Phase 4: CSDN Image Upload | Complete |
 | IMGU-03 | Phase 4: CSDN Image Upload | Complete |

@@ -94,7 +94,7 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 05-01-PLAN.md -- Wave 0 gate: DraftSaveError + PublishResult in models.py, Phase 5 config keys in config.yaml.example, 15 RED test stubs in tests/test_csdn_publisher.py, live DOM inspection checkpoint for save_as_draft_btn (PUBL-01, PUBL-04)
+- [x] 05-01-PLAN.md -- Wave 0 gate: DraftSaveError + PublishResult in models.py, Phase 5 config keys in config.yaml.example, 15 RED test stubs in tests/test_csdn_publisher.py, live DOM inspection checkpoint for save_as_draft_btn (PUBL-01, PUBL-04)
 - [ ] 05-02-PLAN.md -- Wave 1 implementation: csdn_publisher.py with publish_to_csdn() 15-step pipeline and private helpers; turn 15 tests GREEN; three-cycle review; commit with post-review-c3 (PUBL-01, PUBL-04)
 
 ### Phase 6: Juejin Publishing
