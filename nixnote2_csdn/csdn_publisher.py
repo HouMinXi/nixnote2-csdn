@@ -1,0 +1,318 @@
+"""CSDN end-to-end note publishing (PUBL-01, PUBL-04).
+
+This module does NOT implement CLI (Phase 8), does NOT publish to Juejin/Zhihu.
+It does NOT call driver.quit() or driver.close().
+It does NOT call driver.get() after opening the editor tab — Phase 5 owns
+all navigation and sub-functions must not navigate independently.
+Always call check_login() BEFORE driver.switch_to.new_window() (Pitfall 4).
+
+Single-user assumption: config.yaml XPath selectors are written by the owner;
+XPath injection has no practical attack surface in a local single-user tool
+(T-05-02-02 accepted in threat model).
+"""
+
+import logging
+import sys
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import pyperclip
+from selenium import webdriver
+from selenium.webdriver import ActionChains, Keys
+from selenium.common.exceptions import TimeoutException
+
+from nixnote2_csdn.browser import check_login, find
+from nixnote2_csdn.csdn_uploader import apply_cdn_urls, upload_images
+from nixnote2_csdn.converter import convert_enml
+from nixnote2_csdn.db import open_nixnote_db
+from nixnote2_csdn.extractor import get_note_by_lid
+from nixnote2_csdn.models import DraftSaveError, NotLoggedInError
+from nixnote2_csdn.resources import materialize_images
+
+_log = logging.getLogger(__name__)
+
+__all__ = ["publish_to_csdn"]
+
+
+def publish_to_csdn(
+    lid: str,
+    driver: webdriver.Chrome,
+    config: dict,
+    db_path: Path,
+    output_dir: Path,
+) -> str | None:
+    """Publish a NixNote2 note to CSDN as a draft (PUBL-01, PUBL-04).
+
+    Executes the full 15-step D-05a pipeline:
+      1-3:  Extract note, convert ENML, materialize images (inside DB context).
+      4:    Check CSDN login — raise NotLoggedInError if not logged in.
+      5-6:  Open new editor tab, navigate to CSDN editor URL.
+      7:    Wait for editor to load (title input confirms readiness).
+      8:    Upload images to CSDN CDN via upload_images().
+      9:    Rewrite Markdown with CDN URLs via apply_cdn_urls().
+      10:   Clear editor content, then paste CDN-rewritten Markdown.
+      11:   Set article title from NoteData.title.
+      12:   Open metadata panel by clicking "发布文章" button.
+      13:   Set tags, categories, visibility, and summary.
+      14:   Click "保存为草稿" — raise DraftSaveError on TimeoutException.
+      15:   Extract and return draft URL from browser URL.
+
+    Args:
+        lid: NixNote2 note LID (string — must be convertible to int via int(lid);
+             raises ValueError if lid cannot be parsed as an integer).
+        driver: Active Selenium Chrome WebDriver (attach mode, already logged in).
+        config: Parsed config dict from load_config().
+        db_path: Path to nixnote.db (e.g., ~/.local/share/nixnote2/db-2/nixnote.db).
+        output_dir: Directory for materialized images (e.g., /tmp/nixnote2-publish/).
+
+    Returns:
+        Draft URL string (e.g., https://editor.csdn.net/md/?articleId=...) if
+        articleId parameter is present in browser URL after save; None otherwise (D-04d).
+        No exception raised when None is returned — caller confirms success by absence
+        of exception.
+
+    Raises:
+        NotLoggedInError: Browser session not logged in to CSDN.
+        DraftSaveError: "保存为草稿" button not found or timed out (PUBL-04 safety).
+        NoteNotFoundError: Note LID does not exist in database.
+        EnmlConversionError: ENML conversion failed.
+    """
+    csdn_cfg = config["platforms"]["csdn"]
+    cmd_ctrl = Keys.COMMAND if sys.platform == "darwin" else Keys.CONTROL
+
+    # D-05a steps 1-3: extraction pipeline (inside read-only DB context)
+    with open_nixnote_db(db_path) as conn:
+        note = get_note_by_lid(conn, int(lid))
+        markdown_result = convert_enml(note.enml_content)
+        # db_dir is db_path.parent — the directory containing nixnote.db
+        # (parent of the dba/ resource directory where image blobs live)
+        local_paths = materialize_images(
+            conn, markdown_result.image_stubs, db_path.parent, output_dir
+        )
+
+    _log.info("Publishing note LID=%s: %s", lid, note.title)
+
+    # D-05a step 4: check login BEFORE opening new tab (Pitfall 4: check_login
+    # calls driver.get() which navigates away from the current page — must happen
+    # before switch_to.new_window() or the editor tab would lose its URL)
+    if not check_login(driver, "csdn", config):
+        raise NotLoggedInError("csdn")
+
+    # D-05a steps 5-6: open new editor tab, navigate to CSDN editor
+    driver.switch_to.new_window("tab")
+    driver.get(csdn_cfg["site"])
+
+    # D-05a step 7: wait for editor to load — title input confirms editor is ready
+    find(driver, csdn_cfg["title_input"])
+
+    # D-05a step 8: upload images to CSDN CDN (Phase 4 — does NOT call driver.get())
+    upload_result = upload_images(
+        driver, markdown_result.image_stubs, local_paths, config
+    )
+    if upload_result.failed:
+        _log.warning(
+            "%d image(s) failed to upload: %s",
+            len(upload_result.failed),
+            [s.md_ref for s in upload_result.failed],
+        )
+
+    # D-05a step 9: rewrite Markdown with CDN URLs
+    final_markdown = apply_cdn_urls(markdown_result.markdown, upload_result)
+
+    # D-05a step 10: clear editor content, then paste CDN-rewritten Markdown (D-06a/b/c)
+    _paste_content(driver, csdn_cfg, cmd_ctrl, final_markdown)
+
+    # D-05a step 11: set article title from NoteData.title (D-01b)
+    _set_title(driver, csdn_cfg, note.title)
+
+    # D-05a step 12: open metadata panel via "发布文章" button
+    find(driver, csdn_cfg["publish_btn"]).click()
+    time.sleep(1)  # allow CSS animation before finding panel elements (Pitfall 3)
+
+    # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
+    _set_tags(driver, csdn_cfg, note.tags)
+    _set_categories(driver, csdn_cfg)
+    _set_visibility(driver, csdn_cfg)
+    _set_summary(driver, csdn_cfg)
+
+    # D-05a step 14: save as draft — NEVER click "确认发布" (PUBL-04)
+    _save_as_draft(driver, csdn_cfg)
+
+    # D-05a step 15: extract and return draft URL
+    return _extract_draft_url(driver)
+
+
+# ---------------------------------------------------------------------------
+# Private helpers (all prefixed with _ — not part of public API)
+# ---------------------------------------------------------------------------
+
+
+def _paste_content(
+    driver: webdriver.Chrome,
+    csdn_cfg: dict,
+    cmd_ctrl: str,
+    final_markdown: str,
+) -> None:
+    """Clear editor content and paste CDN-rewritten Markdown via clipboard (D-06a/b/c).
+
+    Sequence:
+      1. Click cledit-section to ensure editor focus (D-06c).
+      2. Ctrl+A to select all existing content (D-06b — clears upload stubs).
+      3. Delete to erase selection.
+      4. pyperclip.copy() + Ctrl+V to paste final_markdown (D-06a).
+
+    Uses pyperclip + ActionChains because CSDN editor uses CodeMirror, which
+    rejects .value assignments and send_keys() for large content.
+    """
+    # D-06c: click content area to ensure editor has focus
+    content_el = find(driver, csdn_cfg["content_area"])
+    content_el.click()
+
+    # D-06b: select all existing content (upload stubs from step 8), then delete
+    ActionChains(driver).key_down(cmd_ctrl).send_keys("a").key_up(cmd_ctrl).perform()
+    ActionChains(driver).send_keys(Keys.DELETE).perform()
+    time.sleep(0.5)  # brief pause after clear before paste
+
+    # D-06a: copy final Markdown to clipboard, then paste via Ctrl+V.
+    # pyperclip raises PyperclipException on Linux if xclip/xdotool is missing.
+    # Re-raise with a helpful install hint rather than leaving the user with a
+    # cryptic pyperclip traceback (Pitfall 6 from RESEARCH.md).
+    try:
+        pyperclip.copy(final_markdown)
+    except Exception as exc:
+        raise RuntimeError(
+            f"pyperclip failed to copy content to clipboard: {exc}\n"
+            "On Linux, install xclip: sudo dnf install xclip"
+        ) from exc
+    ActionChains(driver).key_down(cmd_ctrl).send_keys("v").key_up(cmd_ctrl).perform()
+    time.sleep(2)  # allow paste to complete in CodeMirror editor
+
+
+def _set_title(driver: webdriver.Chrome, csdn_cfg: dict, title: str) -> None:
+    """Set CSDN article title from NoteData.title (D-01b).
+
+    Clears existing title input before sending the note title string.
+    All selector lookups go through find() — never driver.find_element() (ROBU-01).
+    """
+    title_el = find(driver, csdn_cfg["title_input"])
+    title_el.clear()
+    title_el.send_keys(title)
+    time.sleep(1)
+
+
+def _set_tags(driver: webdriver.Chrome, csdn_cfg: dict, tags: list[str]) -> None:
+    """Set article tags from NoteData.tags (D-01c).
+
+    No-op if tags list is empty — tag dialog is not opened.
+    Each tag is typed into the autocomplete input followed by Enter.
+    A 2-second sleep after each send_keys allows the autocomplete dropdown to populate.
+    """
+    if not tags:
+        return
+    find(driver, csdn_cfg["add_tag_btn"]).click()
+    time.sleep(1)
+    tag_input = find(driver, csdn_cfg["tags_input"])
+    for tag in tags:
+        tag_input.send_keys(tag)
+        time.sleep(2)  # allow autocomplete dropdown to populate (upstream pattern)
+        tag_input.send_keys(Keys.ENTER)
+        time.sleep(1)
+    find(driver, csdn_cfg["tags_close_btn"]).click()
+    time.sleep(1)
+
+
+def _set_categories(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
+    """Set CSDN specialist column categories from config (D-01d).
+
+    No-op if categories list is empty.
+    Category string must exactly match the CSDN specialist column name in "我的专栏"
+    (Pitfall 5 — a typo causes TimeoutException on the checkbox XPath).
+    The {category} placeholder in category_checkbox_tmpl is substituted at runtime.
+    """
+    categories = csdn_cfg.get("categories", [])
+    if not categories:
+        return
+    find(driver, csdn_cfg["add_category_btn"]).click()
+    time.sleep(1)
+    for category in categories:
+        # {category} template substitution — selector stored in config, Python substitutes
+        selector = csdn_cfg["category_checkbox_tmpl"].format(category=category)
+        find(driver, selector).click()
+        time.sleep(1)
+    find(driver, csdn_cfg["category_close_btn"]).click()
+    time.sleep(1)
+
+
+def _set_visibility(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
+    """Set article visibility from config (D-01e).
+
+    No-op if visibility is empty.
+    Uses visibility_parent_selector_tmpl (which includes the /.. parent step in the
+    stored XPath) so find() can locate and click the parent directly without calling
+    element.find_element() — consistent with ROBU-01 and browser.py convention.
+    """
+    visibility = csdn_cfg.get("visibility", "")
+    if not visibility:
+        return
+    # {visibility} template substitution — the XPath including parent step is in config
+    selector = csdn_cfg["visibility_parent_selector_tmpl"].format(visibility=visibility)
+    find(driver, selector).click()
+
+
+def _set_summary(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
+    """Set article summary from config (D-01f).
+
+    No-op if summary is empty.
+    """
+    summary = csdn_cfg.get("summary", "")
+    if not summary:
+        return
+    summary_el = find(driver, csdn_cfg["summary_input"])
+    summary_el.send_keys(summary)
+    time.sleep(1)
+
+
+def _save_as_draft(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
+    """Click "保存为草稿" button to save article as draft (D-02a, PUBL-04).
+
+    Raises DraftSaveError if the button is not found within timeout (D-02b).
+    Never clicks "确认发布" as a fallback — that would publish the article publicly
+    and violate PUBL-04. The exception prevents any accidental public publish.
+
+    A 2-second sleep after the click allows CSDN to complete the save and update
+    the browser URL before _extract_draft_url() reads driver.current_url.
+    """
+    try:
+        find(driver, csdn_cfg["save_as_draft_btn"]).click()
+    except TimeoutException as exc:
+        # D-02b fallback: button not found — raise immediately, never fall through.
+        # Chain the original TimeoutException so callers can inspect the full traceback.
+        raise DraftSaveError(
+            "保存为草稿 button not found within timeout. "
+            "Check save_as_draft_btn XPath in config.yaml against live CSDN DOM."
+        ) from exc
+    time.sleep(2)  # allow save to complete before URL extraction
+
+
+def _extract_draft_url(driver: webdriver.Chrome) -> str | None:
+    """Extract draft URL from browser URL after save (D-04a/c/d).
+
+    Parses the browser's current URL using urllib.parse.parse_qs() to extract
+    the articleId query parameter. Returns the full URL if articleId is present,
+    None otherwise (D-04d). Never raises — logs INFO on success, WARNING on failure.
+
+    urllib.parse.parse_qs() handles malformed URLs gracefully, returning an
+    empty dict when no query parameters are present (T-05-02-08 accepted).
+    """
+    current_url = driver.current_url
+    parsed = urlparse(current_url)
+    params = parse_qs(parsed.query)
+    article_id = params.get("articleId", [None])[0]
+    if article_id:
+        _log.info("Draft saved with articleId=%s: %s", article_id, current_url)
+        return current_url
+    _log.warning(
+        "Draft URL extraction failed — articleId not in URL: %s", current_url
+    )
+    return None
