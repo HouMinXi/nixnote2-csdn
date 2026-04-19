@@ -91,14 +91,11 @@ Plans:
   1. User runs the tool with a note LID and sees the article appear as a draft on CSDN with correct title, content, and tags
   2. All inline images in the published article load from CSDN's CDN (no broken images, no local paths)
   3. Article is published as a draft by default; user must manually confirm final publish on the CSDN platform
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 05-01: TBD
-- [ ] 05-02: TBD
-- [ ] 05-03: TBD
-- [ ] 05-04: TBD
-- [ ] 05-05: TBD
+- [ ] 05-01-PLAN.md -- Wave 0 gate: DraftSaveError + PublishResult in models.py, Phase 5 config keys in config.yaml.example, 15 RED test stubs in tests/test_csdn_publisher.py, live DOM inspection checkpoint for save_as_draft_btn (PUBL-01, PUBL-04)
+- [ ] 05-02-PLAN.md -- Wave 1 implementation: csdn_publisher.py with publish_to_csdn() 15-step pipeline and private helpers; turn 15 tests GREEN; three-cycle review; commit with post-review-c3 (PUBL-01, PUBL-04)
 
 ### Phase 6: Juejin Publishing
 **Goal**: User can publish a NixNote2 note to Juejin with images on Juejin's CDN
@@ -178,7 +175,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
 | 4. CSDN Image Upload | 2/2 | Complete    | 2026-04-19 |
-| 5. CSDN Publishing | 0/5 | Not started | - |
+| 5. CSDN Publishing | 0/2 | Planning complete | - |
 | 6. Juejin Publishing | 0/5 | Not started | - |
 | 7. Zhihu Publishing | 0/5 | Not started | - |
 | 8. CLI and Orchestration | 0/5 | Not started | - |

@@ -255,16 +255,24 @@ Note: This template contains `{category}` as a Python `.format()` placeholder, n
 ```python
 # Source: blog-auto-publishing-tools/publisher/csdn_publisher.py lines 122-128
 # Pattern: find label containing visibility text, click its parent element.
-# Adapted (config-driven):
-selector = csdn_cfg["visibility_label_tmpl"].format(visibility=config_visibility)
-label = find(driver, selector)
-label.find_element(By.XPATH, '..').click()
+# Adapted (config-driven) — uses visibility_parent_selector_tmpl so find() is used
+# for all element interactions (ROBU-01, browser.py convention):
+selector = csdn_cfg["visibility_parent_selector_tmpl"].format(visibility=config_visibility)
+find(driver, selector).click()
 ```
 
-`config.yaml.example` template entry:
+`config.yaml.example` template entries:
 ```yaml
+# Label selector (for reference only — not used directly in csdn_publisher.py)
 visibility_label_tmpl: '//div[@class="switch-box"]//label[contains(text(),"{visibility}")]'
+# Parent selector — includes the /.. parent step in the XPath so find() can be used directly
+# Wave 0 spot-check: verify the parent element is the clickable radio-like container
+visibility_parent_selector_tmpl: '//div[@class="switch-box"]//label[contains(text(),"{visibility}")]/..'
 ```
+
+Note: The `visibility_parent_selector_tmpl` stores the full XPath including the `..` parent step.
+This keeps all XPath logic in config.yaml and avoids calling `element.find_element()` in Python source,
+which would violate the project convention of using `find()` from browser.py for all element interactions.
 
 ### Pattern 4: Content Paste (pyperclip + Ctrl+V)
 **What:** CSDN editor uses CodeMirror (not a textarea). Cannot set content via `.value`. Must paste via clipboard.
@@ -630,27 +638,25 @@ These manual tests map to the Phase success criteria (SC#1–3) and are verified
 
 ---
 
-## Open Questions
+## Open Questions — Resolution Status
 
-1. **Does "存为草稿" exist in the metadata panel?**
+1. **Does "存为草稿" exist in the metadata panel?** — RESOLVED-BY-WAVE-0
    - What we know: The upstream only implements "确认发布". "存为草稿" is in the CONTEXT.md as the target.
    - What's unclear: The exact button text, class, and position in the metadata panel dialog.
-   - Recommendation: Wave 0 DOM inspection is the gate. Plan 05-01 must end with a human checkpoint that answers this question before Plan 05-02 begins.
+   - Resolution gate: Plan 05-01 Task 4 DOM inspection checkpoint is the resolution gate for this question. The confirmed XPath (or explicit fallback note) is recorded in 05-01-SUMMARY.md before Plan 05-02 proceeds.
 
-2. **What is the URL format after draft save?**
+2. **What is the URL format after draft save?** — RESOLVED-BY-WAVE-0
    - What we know: CSDN editor URL is `https://editor.csdn.net/md/`. After save, the URL may update.
    - What's unclear: Whether it adds `?articleId=XXXX` to the URL or leaves it unchanged.
-   - Recommendation: Check `driver.current_url` immediately after "存为草稿" click in Wave 0.
+   - Resolution gate: Plan 05-01 Task 4 DOM inspection checkpoint is the resolution gate for this question. The confirmed URL format is recorded in 05-01-SUMMARY.md before Plan 05-02 proceeds.
 
-3. **Does the tag input require clicking the "添加文章标签" button first, or is it always visible?**
+3. **Does the tag input require clicking the "添加文章标签" button first, or is it always visible?** — RESOLVED
    - What we know: Upstream clicks the button at line 75 before accessing `tag_input` at line 78.
-   - What's unclear: Whether the tag input box is always in DOM or only after button click.
-   - Recommendation: Follow upstream pattern (click button first). Wave 0 can confirm.
+   - Resolution: Confirmed by upstream `csdn_publisher.py` lines 76-83: the tag input is only visible/accessible after clicking the "添加文章标签" button. Plan 05-02 follows the upstream pattern (click button first, then interact with tag input).
 
-4. **Are the confirmed upstream XPaths for categories/visibility/summary still valid?**
+4. **Are the confirmed upstream XPaths for categories/visibility/summary still valid?** — RESOLVED (MEDIUM confidence, Wave 0 spot-check)
    - What we know: Upstream code was written for an earlier CSDN DOM version. CSDN's frontend may have changed.
-   - What's unclear: Whether class names and placeholder text are still identical.
-   - Recommendation: Wave 0 should spot-check these 3 elements visually in the live browser.
+   - Resolution: XPaths from upstream source code are used at MEDIUM confidence. The Confirmed XPaths table in this document lists all upstream-verified selectors. Plan 05-01 Task 4 Wave 0 spot-check will confirm or update these three selectors before Plan 05-02 implementation begins. Any updates go into config.yaml.example and are recorded in 05-01-SUMMARY.md.
 
 ---
 
