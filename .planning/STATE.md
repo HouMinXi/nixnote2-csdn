@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 05-01 all 4 tasks including Wave 0 DOM inspection; ready for 05-02
+stopped_at: Completed 05-02 — publish_to_csdn() implemented, 16 tests GREEN, three-cycle review done, merged to master
 last_updated: "2026-04-19"
-last_activity: 2026-04-19 -- Phase 05 execution started
+last_activity: 2026-04-19 -- Phase 05 Plan 02 complete (publish_to_csdn() implemented, merged to master)
 progress:
   total_phases: 9
   completed_phases: 4
   total_plans: 11
-  completed_plans: 10
-  percent: 91
+  completed_plans: 11
+  percent: 100
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-04-18)
 ## Current Position
 
 Phase: 05 (csdn-publishing) — EXECUTING
-Plan: 2 of 2
-Status: Executing Phase 05 — Plan 01 complete, Plan 02 next
-Last activity: 2026-04-19 -- Phase 05 Plan 01 complete (Wave 0 DOM inspection approved)
+Plan: 2 of 2 (COMPLETE)
+Status: Phase 05 COMPLETE — both plans done, merged to master
+Last activity: 2026-04-19 -- Phase 05 Plan 02 complete (publish_to_csdn() implemented, 16 tests GREEN)
 
-Progress: [████████████████████] 7/7 plans (100%)
+Progress: [████████████████████] 11/11 plans (100%)
 
 ## Performance Metrics
 
@@ -63,6 +63,7 @@ Progress: [████████████████████] 7/7 pla
 | Phase 03-selenium-infrastructure P03 | 6min | 2 tasks | 2 files |
 | Phase 04-csdn-image-upload P01 | 45 | 3 tasks | 3 files |
 | Phase 05-csdn-publishing P01 | 30 | 4 tasks | 3 files |
+| Phase 05-csdn-publishing P02 | 45 | 2 tasks | 1 file |
 
 ## Accumulated Context
 
@@ -104,6 +105,8 @@ Recent decisions affecting current work:
 - [Phase 05-csdn-publishing]: DraftSaveError raises on save_as_draft_btn timeout — prevents accidental public publishing (PUBL-04 D-02b)
 - [Phase 05-csdn-publishing]: save_as_draft_btn confirmed via Wave 0 DOM inspection: //button[contains(@class,'btn-b-normal') and contains(normalize-space(),'保存为草稿')] — button text is "保存为草稿" (not "存为草稿" as assumed)
 - [Phase 05-csdn-publishing]: normalize-space() in XPath for whitespace robustness; class contains() preferred over exact match for forward-compatibility
+- [Phase 05-csdn-publishing P02]: pyperclip.copy() wrapped in try/except RuntimeError with xclip install hint (Pitfall 6 mitigation, Cycle 2 three-cycle review)
+- [Phase 05-csdn-publishing P02]: DraftSaveError chained from TimeoutException via 'from exc' for full traceback; __all__=['publish_to_csdn'] for explicit public API
 
 ### Pending Todos
 
@@ -125,5 +128,5 @@ Items acknowledged and carried forward from previous milestone close:
 ## Session Continuity
 
 Last session: 2026-04-19
-Stopped at: Completed 05-01 all 4 tasks; Wave 0 DOM inspection approved; ready for 05-02
+Stopped at: Completed 05-02 — publish_to_csdn() implemented, three-cycle review done, merged to master; Phase 5 COMPLETE
 Resume file: None
