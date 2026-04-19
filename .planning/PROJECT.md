@@ -20,11 +20,12 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ Extract inline images from NixNote2 SQLite resource store, preserve ASCII art as fenced code — Phase 2
 - ✓ CSS selectors stored in YAML config, never hardcoded in Python (ROBU-01) — Phase 3
 - ✓ Expired login session detected before publish, user prompted to re-login (ROBU-02) — Phase 3
+- ✓ Upload local images to CSDN CDN via Selenium toolbar file input, 3 retries, progress logging — Phase 4
+- ✓ Markdown image references rewritten with CDN URLs (i-blog.csdnimg.cn) after upload — Phase 4
+- ✓ End-to-end CSDN draft publish: LID → note → images on CDN → Markdown in editor → 保存为草稿 — Phase 5
+- ✓ Draft mode enforced: "确认发布" never clicked, DraftSaveError raised if save button not found — Phase 5
 
 ### Active
-- [ ] Upload local images to CSDN CDN via Selenium browser automation
-- [ ] Publish Markdown article to CSDN with images replaced by CDN URLs
-- [ ] Support draft mode (publish as draft, manual confirmation before final publish)
 - [ ] Publish to Juejin (v1 multi-platform)
 - [ ] Publish to Zhihu (v1 multi-platform)
 - [ ] Claude Code skill `/nixnote2-export` for one-command workflow
@@ -61,10 +62,11 @@ One command turns a NixNote2 note into a published blog post with all images int
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Wrapper pattern over fork | Avoid GPL contamination, upstream dependency, maintenance burden | Implemented Phase 1-3 |
-| CSDN CDN for images over third-party | User requirement: "图床网站挂了博客就丑了" — platform CDN is permanent | Active (Phase 4) |
+| CSDN CDN for images over third-party | User requirement: "图床网站挂了博客就丑了" — platform CDN is permanent | Implemented Phase 4 |
 | Direct SQLite + lxml + markdownify, NOT YARLE | YARLE needs .enex + Node.js; direct SQLite is headless and faster | Implemented Phase 2 |
-| Draft mode default | User preference: manual confirmation before final publish | — Pending Phase 5 |
-| v1 supports CSDN + Juejin + Zhihu | User requested all three platforms in initial version | — Pending Phase 5-7 |
+| Draft mode default | User preference: manual confirmation before final publish | Implemented Phase 5 |
+| Escape + JS click for toolbar/modal interactions | UAT finding: CSDN AI bubble and upload modal intercept regular clicks | Implemented Phase 5 |
+| v1 supports CSDN + Juejin + Zhihu | User requested all three platforms in initial version | CSDN done (Phase 5); Juejin/Zhihu pending |
 | selenium==4.43.0 pinned (==) | Must match blog-auto-publishing-tools upstream exactly | Implemented Phase 3 |
 | yaml.safe_load only, no yaml.load | T-03-02-01: safe_load rejects !!python/object code-exec tags | Implemented Phase 3 |
 | No driver.quit() in open_browser() | Chrome debug session must persist across publishing calls (D-02a) | Implemented Phase 3 |
@@ -88,4 +90,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-18 after Phase 3 completion*
+*Last updated: 2026-04-19 after Phase 5 completion*
