@@ -24,9 +24,9 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ Markdown image references rewritten with CDN URLs (i-blog.csdnimg.cn) after upload — Phase 4
 - ✓ End-to-end CSDN draft publish: LID → note → images on CDN → Markdown in editor → 保存为草稿 — Phase 5
 - ✓ Draft mode enforced: "确认发布" never clicked, DraftSaveError raised if save button not found — Phase 5
+- ✓ CLI entry point `nixnote2-pub` with search/list/publish subcommands, rich tables, persistent Chrome profile, partial-failure [y/N] prompt, login retry — Phase 6
 
 ### Active
-- [ ] CLI entry point (`nixnote2-pub publish/search/list`) — Phase 6
 - [ ] Claude Code skill `/nixnote2-export` for one-command workflow — Phase 7
 
 ### Out of Scope
@@ -91,4 +91,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-19 after Phase 5 completion*
+*Last updated: 2026-04-19 after Phase 6 completion*
