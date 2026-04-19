@@ -120,6 +120,35 @@ class NotLoggedInError(Exception):
         )
 
 
+class DraftSaveError(Exception):
+    """Raised when the CSDN '存为草稿' button cannot be found or clicked.
+
+    This exception prevents accidental public publishing: if '存为草稿'
+    times out, we raise instead of falling through to '确认发布' (D-02b,
+    PUBL-04).
+    """
+
+    def __init__(self, reason: str = ""):
+        self.reason = reason
+        super().__init__(
+            f"Draft save failed: {reason}. "
+            f"Inspect the CSDN metadata panel and update save_as_draft_btn in config.yaml."
+        )
+
+
+@dataclass
+class PublishResult:
+    """Result of publish_to_csdn() — draft URL and note title for caller reporting.
+
+    draft_url: Browser URL after draft save (e.g., https://editor.csdn.net/md/?articleId=...)
+               None if URL extraction fails (D-04d) — success is confirmed by no exception raised.
+    title: NoteData.title used for this publish (for caller logging / display).
+    """
+
+    draft_url: str | None
+    title: str
+
+
 @dataclass
 class BrowserConfig:
     """Validated browser configuration extracted from config.yaml (D-01b).
