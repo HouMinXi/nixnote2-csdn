@@ -1,0 +1,491 @@
+"""Tests for CSDN end-to-end publishing (PUBL-01, PUBL-04).
+
+Wave 0 DOM inspection findings will be documented here after checkpoint completes.
+All tests are RED (ImportError) until Plan 05-02 creates nixnote2_csdn/csdn_publisher.py.
+"""
+
+import logging
+from pathlib import Path
+from unittest.mock import MagicMock, call, patch
+
+import pytest
+from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
+
+from nixnote2_csdn.models import (
+    DraftSaveError,
+    ImageStub,
+    MarkdownResult,
+    NoteData,
+    NotLoggedInError,
+    UploadResult,
+)
+
+# Import under test — will cause ImportError / collection failure until Plan 05-02 creates the module
+from nixnote2_csdn.csdn_publisher import publish_to_csdn  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Config fixture — all keys publish_to_csdn() accesses from config["platforms"]["csdn"]
+# ---------------------------------------------------------------------------
+
+MINIMAL_CONFIG = {
+    "platforms": {
+        "csdn": {
+            "site": "https://editor.csdn.net/md/",
+            "login_indicator": "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]",
+            "title_input": "//div[contains(@class,'article-bar')]//input[contains(@placeholder,'请输入文章标题')]",
+            "content_area": "//div[contains(@class,'cledit-section')]",
+            "publish_btn": "//button[contains(@class,'btn-publish') and contains(text(),'发布文章')]",
+            # Tags panel (upstream confirmed, Wave 0 to verify)
+            "add_tag_btn": "//div[@class='mark_selection']//button[@class='tag__btn-tag' and contains(text(),'添加文章标签')]",
+            "tags_input": "//div[@class='mark_selection_box']//input[contains(@placeholder,'请输入文字搜索')]",
+            "tags_close_btn": "//div[@class='mark_selection_box']//button[@title='关闭']",
+            # Categories panel (upstream confirmed, Wave 0 to verify)
+            "add_category_btn": "//div[@id='tagList']//button[@class='tag__btn-tag' and contains(text(),'新建分类专栏')]",
+            "category_checkbox_tmpl": "//input[@type='checkbox' and @value='{category}']/..",
+            "category_close_btn": "//div[@class='tag__options-content']//button[@class='modal__close-button button' and @title='关闭']",
+            # Visibility (upstream confirmed, Wave 0 to verify)
+            "visibility_label_tmpl": "//div[@class='switch-box']//label[contains(text(),'{visibility}')]",
+            # Parent selector: includes /.. so find() can click it directly (ROBU-01)
+            "visibility_parent_selector_tmpl": "//div[@class='switch-box']//label[contains(text(),'{visibility}')]/..",
+            # Summary (upstream confirmed, Wave 0 to verify)
+            "summary_input": "//div[@class='desc-box']//textarea[contains(@placeholder,'摘要：会在推荐、列表等场景外露')]",
+            # Draft save button — Wave 0 DOM inspection REQUIRED to confirm this XPath (D-02b)
+            "save_as_draft_btn": "//div[contains(@class,'modal__button-bar')]//button[contains(text(),'存为草稿')]",
+            # Metadata values (D-01d, D-01e, D-01f)
+            "categories": ["程序那些事"],
+            "visibility": "粉丝可见",
+            "summary": "This is a test summary.",
+        }
+    }
+}
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def driver():
+    """MagicMock Chrome WebDriver (spec-constrained)."""
+    return MagicMock(spec=webdriver.Chrome)
+
+
+@pytest.fixture
+def sample_note():
+    """NoteData with title, tags, and ENML content for mocking get_note_by_lid()."""
+    return NoteData(
+        lid=42,
+        title="Test Article Title",
+        enml_content="<en-note><p>Hello world</p></en-note>",
+        tags=["python", "csdn"],
+        notebook="AI",
+    )
+
+
+@pytest.fixture
+def sample_markdown_result():
+    """MarkdownResult with one image stub for mocking convert_enml()."""
+    stub = ImageStub(
+        hash="a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        mime="image/png",
+        alt="screenshot",
+        md_ref="![screenshot](images/a1b2c3d4e5f60718293a4b5c6d7e8f90.png)",
+    )
+    return MarkdownResult(
+        markdown="# Hello\n\n![screenshot](images/a1b2c3d4e5f60718293a4b5c6d7e8f90.png)",
+        image_stubs=[stub],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Helper: full happy-path patch context (used by multiple tests)
+# ---------------------------------------------------------------------------
+
+def _full_patch(driver, sample_note, sample_markdown_result, draft_url):
+    """Return a context manager stack for the full happy-path mock."""
+    return (
+        patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"),
+        patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note),
+        patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result),
+        patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}),
+        patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True),
+        patch("nixnote2_csdn.csdn_publisher.upload_images",
+              return_value=UploadResult(replacements={}, failed=[])),
+        patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value="# Hello"),
+        patch("nixnote2_csdn.csdn_publisher.find"),
+        patch("nixnote2_csdn.csdn_publisher.pyperclip"),
+        patch("nixnote2_csdn.csdn_publisher.ActionChains"),
+        patch("nixnote2_csdn.csdn_publisher.time.sleep"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# PUBL-01: End-to-end publishing pipeline (happy path tests)
+# ---------------------------------------------------------------------------
+
+def test_publish_to_csdn_success(driver, tmp_path, sample_note, sample_markdown_result):
+    """Happy path: publish_to_csdn returns draft URL when articleId is in browser URL."""
+    draft_url = "https://editor.csdn.net/md/?articleId=123456789"
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value="# Hello"), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = draft_url
+        result = publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    assert result == draft_url
+
+
+def test_publish_not_logged_in_raises(driver, tmp_path, sample_note, sample_markdown_result):
+    """check_login() returns False → NotLoggedInError raised before any tab is opened."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=False):
+        with pytest.raises(NotLoggedInError):
+            publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    driver.switch_to.new_window.assert_not_called()
+
+
+def test_publish_no_driver_get_before_check_login(driver, tmp_path, sample_note, sample_markdown_result):
+    """check_login() is called BEFORE driver.switch_to.new_window() — never after tab opens."""
+    call_order = []
+
+    def record_check_login(*args, **kwargs):
+        call_order.append("check_login")
+        return True
+
+    original_switch_to = driver.switch_to
+
+    def record_new_window(kind):
+        call_order.append("new_window")
+
+    driver.switch_to.new_window = record_new_window
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", side_effect=record_check_login), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    assert call_order.index("check_login") < call_order.index("new_window")
+
+
+def test_publish_opens_new_tab(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls driver.switch_to.new_window('tab') once."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    driver.switch_to.new_window.assert_called_once_with("tab")
+
+
+def test_publish_sets_title(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls find(driver, title_input_selector) then send_keys(note.title)."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    # title_input selector must have been passed to find()
+    find_selectors = [call_args[0][1] for call_args in mock_find.call_args_list]
+    assert MINIMAL_CONFIG["platforms"]["csdn"]["title_input"] in find_selectors
+    # send_keys called on the returned element with the note title
+    mock_find.return_value.send_keys.assert_any_call(sample_note.title)
+
+
+def test_publish_pastes_cdnurl_markdown(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls pyperclip.copy() with the CDN-rewritten markdown."""
+    cdn_markdown = "# Hello\n\n![img](https://i-blog.csdnimg.cn/direct/abc.png)"
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=cdn_markdown), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip") as mock_pyperclip, \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    mock_pyperclip.copy.assert_called_once_with(cdn_markdown)
+
+
+def test_publish_clears_editor_before_paste(driver, tmp_path, sample_note, sample_markdown_result):
+    """Ctrl+A then Delete are sent to editor before Ctrl+V paste (D-06b)."""
+    from selenium.webdriver import Keys
+
+    actions_instance = MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains", return_value=actions_instance), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    # Verify Ctrl+A (select-all) and Delete actions were chained
+    all_calls = actions_instance.method_calls
+    call_names = [str(c) for c in all_calls]
+    assert any("send_keys" in c and "a" in c for c in call_names) or \
+           any("key_down" in c for c in call_names), \
+           "Expected Ctrl+A chain in ActionChains calls"
+
+
+def test_publish_sets_tags(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls find(driver, add_tag_btn) when note.tags is non-empty."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    find_selectors = [call_args[0][1] for call_args in mock_find.call_args_list]
+    assert MINIMAL_CONFIG["platforms"]["csdn"]["add_tag_btn"] in find_selectors
+
+
+def test_publish_sets_categories(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls find(driver, add_category_btn) when categories list is non-empty."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    find_selectors = [call_args[0][1] for call_args in mock_find.call_args_list]
+    assert MINIMAL_CONFIG["platforms"]["csdn"]["add_category_btn"] in find_selectors
+
+
+def test_publish_sets_visibility(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls find() with visibility_parent_selector_tmpl formatted with config visibility."""
+    expected_selector = MINIMAL_CONFIG["platforms"]["csdn"]["visibility_parent_selector_tmpl"].format(
+        visibility=MINIMAL_CONFIG["platforms"]["csdn"]["visibility"]
+    )
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    find_selectors = [call_args[0][1] for call_args in mock_find.call_args_list]
+    assert expected_selector in find_selectors
+
+
+def test_publish_sets_summary(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls find(driver, summary_input) and send_keys with config summary."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    find_selectors = [call_args[0][1] for call_args in mock_find.call_args_list]
+    assert MINIMAL_CONFIG["platforms"]["csdn"]["summary_input"] in find_selectors
+    mock_find.return_value.send_keys.assert_any_call(MINIMAL_CONFIG["platforms"]["csdn"]["summary"])
+
+
+def test_publish_clicks_save_as_draft(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() calls find(driver, save_as_draft_btn).click() — never confirm-publish."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    find_selectors = [call_args[0][1] for call_args in mock_find.call_args_list]
+    assert MINIMAL_CONFIG["platforms"]["csdn"]["save_as_draft_btn"] in find_selectors
+
+
+def test_publish_never_clicks_confirm_publish(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() NEVER calls find() with a selector containing '确认发布' (PUBL-04)."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    find_selectors = [str(call_args[0][1]) for call_args in mock_find.call_args_list]
+    assert not any("确认发布" in sel for sel in find_selectors), \
+        "publish_to_csdn() must NEVER call find() with '确认发布' selector (PUBL-04)"
+
+
+def test_publish_returns_draft_url(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() returns the draft URL string when articleId is present in browser URL."""
+    draft_url = "https://editor.csdn.net/md/?articleId=987654321"
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = draft_url
+        result = publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    assert result == draft_url
+
+
+def test_publish_returns_none_when_url_extraction_fails(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn() returns None if articleId is absent from browser URL (D-04d)."""
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        driver.current_url = "https://editor.csdn.net/md/"
+        result = publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    assert result is None
+
+
+# ---------------------------------------------------------------------------
+# PUBL-04: Draft save safety (DraftSaveError and never-publish guard)
+# ---------------------------------------------------------------------------
+
+def test_publish_draft_save_timeout_raises_draft_save_error(driver, tmp_path, sample_note, sample_markdown_result):
+    """TimeoutException on save_as_draft_btn → DraftSaveError raised (never falls through to publish)."""
+    draft_btn_selector = MINIMAL_CONFIG["platforms"]["csdn"]["save_as_draft_btn"]
+
+    def find_side_effect(drv, selector, timeout=10):
+        if selector == draft_btn_selector:
+            raise TimeoutException("save_as_draft_btn timed out")
+        return MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find", side_effect=find_side_effect), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        with pytest.raises(DraftSaveError):
+            publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
