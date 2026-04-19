@@ -94,6 +94,35 @@ class TestFindNotes:
             f"Expected DESC order, got {dates}"
         )
 
+    def test_find_notes_raises_for_days_zero(self, in_memory_db):
+        """find_notes(days=0) raises ValueError — zero window is not meaningful."""
+        with pytest.raises(ValueError, match="days must be >= 1"):
+            find_notes(in_memory_db, days=0)
+
+    def test_find_notes_raises_for_negative_days(self, in_memory_db):
+        """find_notes(days=-1) raises ValueError — negative window is not meaningful."""
+        with pytest.raises(ValueError, match="days must be >= 1"):
+            find_notes(in_memory_db, days=-1)
+
+    def test_find_notes_whitespace_keyword_treated_as_no_keyword(self, in_memory_db):
+        """Whitespace-only keyword is normalized to None — same result as keyword=None."""
+        results_whitespace = find_notes(in_memory_db, days=99999, keyword="   ")
+        results_none = find_notes(in_memory_db, days=99999, keyword=None)
+        assert results_whitespace == results_none, (
+            "Whitespace-only keyword must behave identically to keyword=None"
+        )
+
+    def test_title_search_like_metachar_not_expanded(self, in_memory_db):
+        """'%' in keyword is treated as literal in LIKE, not as wildcard."""
+        from nixnote2_csdn.finder import _title_search
+        # 'Python%' with '%' as wildcard would match 'Python Guide' (any suffix).
+        # With ESCAPE handling, '%' is literal, so no title containing "Python%"
+        # literally should match. Note: find_notes is not used here because it
+        # falls back to FTS4 which tokenizes '%' as a delimiter (separate concern).
+        results = _title_search(in_memory_db, 99999, None, "Python%")
+        lids = {r["lid"] for r in results}
+        assert 1 not in lids, "lid=1 must NOT match keyword='Python%' via LIKE (literal %)"
+
 
 class TestFallback:
     """Tests for title->FTS4 content fallback behavior (INTF-02 D-02c).
