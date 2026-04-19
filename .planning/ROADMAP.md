@@ -19,7 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Selenium Infrastructure** - WebDriver setup, selector config, and session management shared by all platforms (completed 2026-04-18)
 - [x] **Phase 4: CSDN Image Upload** - Upload inline images to CSDN CDN with retry and progress reporting (completed 2026-04-19)
 - [x] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode (completed 2026-04-19)
-- [x] **Phase 6: CLI and Orchestration** - Click-based CLI with subcommands and post-publish URL reporting (completed 2026-04-19)
+- [ ] **Phase 6: CLI and Orchestration** - Click-based CLI with subcommands and post-publish URL reporting
 - [ ] **Phase 7: Claude Code Skill** - One-command `/nixnote2-export` workflow for Claude Code
 
 ## Phase Details
@@ -139,5 +139,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
 | 4. CSDN Image Upload | 2/2 | Complete    | 2026-04-19 |
 | 5. CSDN Publishing | 2/2 | Complete    | 2026-04-19 |
-| 6. CLI and Orchestration | 2/2 | Complete   | 2026-04-19 |
+| 6. CLI and Orchestration | 1/2 | In Progress|  |
 | 7. Claude Code Skill | 0/3 | Not started | - |

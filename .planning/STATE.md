@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: verifying
-stopped_at: Completed 06-02-PLAN.md (Phase 06 complete)
-last_updated: "2026-04-19T14:38:09.865Z"
+status: executing
+stopped_at: Completed 06-01-PLAN.md (Wave 0 gate)
+last_updated: "2026-04-19T13:41:21.920Z"
 last_activity: 2026-04-19
 progress:
   total_phases: 7
-  completed_phases: 6
+  completed_phases: 5
   total_plans: 13
-  completed_plans: 13
-  percent: 100
+  completed_plans: 12
+  percent: 92
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-04-18)
 
 Phase: 06 (cli-and-orchestration) — EXECUTING
 Plan: 2 of 2
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-04-19
 
 Progress: [████████████████████] 11/11 plans (100%)
@@ -66,7 +66,6 @@ Progress: [████████████████████] 11/11 p
 | Phase 05-csdn-publishing P01 | 30 | 4 tasks | 3 files |
 | Phase 05-csdn-publishing P02 | 45 | 2 tasks | 1 file |
 | Phase 06-cli-and-orchestration P01 | 10 | 3 tasks | 6 files |
-| Phase 06-cli-and-orchestration P02 | 45 | 4 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -113,9 +112,6 @@ Recent decisions affecting current work:
 - [Phase 06-cli-and-orchestration]: BrowserConfig.chrome_profile_dir: str = '' — empty string triggers legacy ephemeral profile, non-empty uses persistent profile (D-03b)
 - [Phase 06-cli-and-orchestration]: PublishResult.failed_images: list[str] — signaling contract for partial upload failures between csdn_publisher.py and cli.py (D-04d)
 - [Phase 06-cli-and-orchestration]: pyproject.toml [project.dependencies] for click/rich (not optional-dependencies) — core runtime deps installed by default (D-05c, Pitfall 5)
-- [Phase 06-cli-and-orchestration]: [Phase 06 P02]: lid uses click.INT + str(lid) conversion at publish_to_csdn call site
-- [Phase 06-cli-and-orchestration]: [Phase 06 P02]: KeyboardInterrupt during login input() raises NotLoggedInError (abort semantics)
-- [Phase 06-cli-and-orchestration]: [Phase 06 P02]: publish_to_csdn return type is PublishResult — D-04d contract between csdn_publisher and cli layers
 
 ### Pending Todos
 
@@ -136,6 +132,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-19T14:38:09.862Z
-Stopped at: Completed 06-02-PLAN.md (Phase 06 complete)
+Last session: 2026-04-19T13:41:21.917Z
+Stopped at: Completed 06-01-PLAN.md (Wave 0 gate)
 Resume file: None
