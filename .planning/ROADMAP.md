@@ -15,8 +15,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 1: Note Extraction** - Read notes from NixNote2 SQLite with search and listing
 - [x] **Phase 2: ENML-to-Markdown Conversion** - Convert ENML content to Markdown with image resolution and edge cases (completed 2026-04-18)
 - [x] **Phase 3: Selenium Infrastructure** - WebDriver setup, selector config, and session management shared by all platforms (completed 2026-04-18)
-- [ ] **Phase 4: CSDN Image Upload** - Upload inline images to CSDN CDN with retry and progress reporting
-- [ ] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode
+- [x] **Phase 4: CSDN Image Upload** - Upload inline images to CSDN CDN with retry and progress reporting (completed 2026-04-19)
+- [x] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode (completed 2026-04-19)
 - [ ] **Phase 6: Juejin Publishing** - Publish articles to Juejin with platform-specific image upload
 - [ ] **Phase 7: Zhihu Publishing** - Publish articles to Zhihu with HTML format and platform-specific image upload
 - [ ] **Phase 8: CLI and Orchestration** - Click-based CLI with subcommands and post-publish URL reporting
