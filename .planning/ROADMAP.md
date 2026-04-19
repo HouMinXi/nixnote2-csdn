@@ -2,7 +2,9 @@
 
 ## Overview
 
-This roadmap delivers a Python pipeline that reads notes from NixNote2's SQLite database, converts ENML to Markdown with inline images, uploads images to each platform's CDN via Selenium, and publishes to CSDN, Juejin, and Zhihu. The phases follow strict data dependencies: extraction before conversion, conversion before image upload, image upload before publishing. CSDN is the prototype platform (highest risk, inline image upload has no existing solution); Juejin and Zhihu replicate the proven pattern. CLI and Claude Code skill come last as orchestration over stable components.
+This roadmap delivers a Python pipeline that reads notes from NixNote2's SQLite database, converts ENML to Markdown with inline images, uploads images to CSDN's CDN via Selenium, and publishes to CSDN. The phases follow strict data dependencies: extraction before conversion, conversion before image upload, image upload before publishing. CLI and Claude Code skill come last as orchestration over stable components.
+
+v1.0 scope: CSDN only. Juejin and Zhihu deferred to v2.
 
 ## Phases
 
@@ -17,10 +19,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Selenium Infrastructure** - WebDriver setup, selector config, and session management shared by all platforms (completed 2026-04-18)
 - [x] **Phase 4: CSDN Image Upload** - Upload inline images to CSDN CDN with retry and progress reporting (completed 2026-04-19)
 - [x] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode (completed 2026-04-19)
-- [ ] **Phase 6: Juejin Publishing** - Publish articles to Juejin with platform-specific image upload
-- [ ] **Phase 7: Zhihu Publishing** - Publish articles to Zhihu with HTML format and platform-specific image upload
-- [ ] **Phase 8: CLI and Orchestration** - Click-based CLI with subcommands and post-publish URL reporting
-- [ ] **Phase 9: Claude Code Skill** - One-command `/nixnote2-export` workflow for Claude Code
+- [ ] **Phase 6: CLI and Orchestration** - Click-based CLI with subcommands and post-publish URL reporting
+- [ ] **Phase 7: Claude Code Skill** - One-command `/nixnote2-export` workflow for Claude Code
 
 ## Phase Details
 
@@ -97,41 +97,7 @@ Plans:
 - [x] 05-01-PLAN.md -- Wave 0 gate: DraftSaveError + PublishResult in models.py, Phase 5 config keys in config.yaml.example, 16 RED test stubs in tests/test_csdn_publisher.py, live DOM inspection checkpoint for save_as_draft_btn — XPath confirmed as //button[contains(@class,'btn-b-normal') and contains(normalize-space(),'保存为草稿')] (PUBL-01, PUBL-04)
 - [x] 05-02-PLAN.md -- Wave 1 implementation: csdn_publisher.py with publish_to_csdn() 15-step pipeline and private helpers; turn 16 tests GREEN; three-cycle review; commit with post-review-c3 (PUBL-01, PUBL-04) — completed 2026-04-19, commit f228515
 
-### Phase 6: Juejin Publishing
-**Goal**: User can publish a NixNote2 note to Juejin with images on Juejin's CDN
-**Depends on**: Phase 5 (proven publishing pattern)
-**Requirements**: PUBL-02
-**Success Criteria** (what must be TRUE):
-  1. User runs the tool targeting Juejin and sees the article appear on Juejin with correct title and content
-  2. All inline images in the Juejin article load from Juejin's CDN (not CSDN or local paths)
-  3. Juejin-specific requirements (tag selection from pre-defined set) are handled without manual intervention
-**Plans**: TBD
-
-Plans:
-- [ ] 06-01: TBD
-- [ ] 06-02: TBD
-- [ ] 06-03: TBD
-- [ ] 06-04: TBD
-- [ ] 06-05: TBD
-
-### Phase 7: Zhihu Publishing
-**Goal**: User can publish a NixNote2 note to Zhihu with images on Zhihu's CDN
-**Depends on**: Phase 5 (proven publishing pattern)
-**Requirements**: PUBL-03
-**Success Criteria** (what must be TRUE):
-  1. User runs the tool targeting Zhihu and sees the article appear on Zhihu with correct title and content
-  2. All inline images in the Zhihu article load from Zhihu's CDN (not CSDN or local paths)
-  3. Content is correctly converted to HTML format (Zhihu uses rich-text editor, not Markdown)
-**Plans**: TBD
-
-Plans:
-- [ ] 07-01: TBD
-- [ ] 07-02: TBD
-- [ ] 07-03: TBD
-- [ ] 07-04: TBD
-- [ ] 07-05: TBD
-
-### Phase 8: CLI and Orchestration
+### Phase 6: CLI and Orchestration
 **Goal**: User has a single CLI entry point with clear subcommands for all operations
 **Depends on**: Phase 1, Phase 5 (uses extraction and publishing)
 **Requirements**: INTF-01, INTF-03
@@ -143,15 +109,13 @@ Plans:
 **Plans**: TBD
 
 Plans:
-- [ ] 08-01: TBD
-- [ ] 08-02: TBD
-- [ ] 08-03: TBD
-- [ ] 08-04: TBD
-- [ ] 08-05: TBD
+- [ ] 06-01: TBD
+- [ ] 06-02: TBD
+- [ ] 06-03: TBD
 
-### Phase 9: Claude Code Skill
+### Phase 7: Claude Code Skill
 **Goal**: User can trigger the entire pipeline with a single Claude Code command
-**Depends on**: Phase 8 (stable CLI to orchestrate)
+**Depends on**: Phase 6 (stable CLI to orchestrate)
 **Requirements**: INTF-02
 **Success Criteria** (what must be TRUE):
   1. User can type `/nixnote2-export` in Claude Code and be guided through note selection and publishing
@@ -159,15 +123,15 @@ Plans:
 **Plans**: TBD
 
 Plans:
-- [ ] 09-01: TBD
-- [ ] 09-02: TBD
-- [ ] 09-03: TBD
+- [ ] 07-01: TBD
+- [ ] 07-02: TBD
+- [ ] 07-03: TBD
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
-(Phases 6 and 7 can execute in parallel after Phase 5; Phase 3 can execute in parallel with Phases 1-2)
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
+(Phase 3 can execute in parallel with Phases 1-2)
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -176,7 +140,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
 | 4. CSDN Image Upload | 2/2 | Complete    | 2026-04-19 |
 | 5. CSDN Publishing | 2/2 | Complete    | 2026-04-19 |
-| 6. Juejin Publishing | 0/5 | Not started | - |
-| 7. Zhihu Publishing | 0/5 | Not started | - |
-| 8. CLI and Orchestration | 0/5 | Not started | - |
-| 9. Claude Code Skill | 0/3 | Not started | - |
+| 6. CLI and Orchestration | 0/3 | Not started | - |
+| 7. Claude Code Skill | 0/3 | Not started | - |

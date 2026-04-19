@@ -26,9 +26,8 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ Draft mode enforced: "确认发布" never clicked, DraftSaveError raised if save button not found — Phase 5
 
 ### Active
-- [ ] Publish to Juejin (v1 multi-platform)
-- [ ] Publish to Zhihu (v1 multi-platform)
-- [ ] Claude Code skill `/nixnote2-export` for one-command workflow
+- [ ] CLI entry point (`nixnote2-pub publish/search/list`) — Phase 6
+- [ ] Claude Code skill `/nixnote2-export` for one-command workflow — Phase 7
 
 ### Out of Scope
 
@@ -37,6 +36,8 @@ One command turns a NixNote2 note into a published blog post with all images int
 - CSDN official API — does not exist for article publishing
 - Real-time sync / auto-publish on note change — manual trigger only
 - NixNote2 write-back (updating notes from blog comments etc.)
+- Juejin publishing — deferred to v2 (user decision 2026-04-19)
+- Zhihu publishing — deferred to v2 (user decision 2026-04-19)
 
 ## Context
 
@@ -66,7 +67,7 @@ One command turns a NixNote2 note into a published blog post with all images int
 | Direct SQLite + lxml + markdownify, NOT YARLE | YARLE needs .enex + Node.js; direct SQLite is headless and faster | Implemented Phase 2 |
 | Draft mode default | User preference: manual confirmation before final publish | Implemented Phase 5 |
 | Escape + JS click for toolbar/modal interactions | UAT finding: CSDN AI bubble and upload modal intercept regular clicks | Implemented Phase 5 |
-| v1 supports CSDN + Juejin + Zhihu | User requested all three platforms in initial version | CSDN done (Phase 5); Juejin/Zhihu pending |
+| v1.0 scope: CSDN only | Juejin and Zhihu deferred to v2 — user decision 2026-04-19 | Active |
 | selenium==4.43.0 pinned (==) | Must match blog-auto-publishing-tools upstream exactly | Implemented Phase 3 |
 | yaml.safe_load only, no yaml.load | T-03-02-01: safe_load rejects !!python/object code-exec tags | Implemented Phase 3 |
 | No driver.quit() in open_browser() | Chrome debug session must persist across publishing calls (D-02a) | Implemented Phase 3 |

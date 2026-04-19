@@ -19,9 +19,11 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Publishing
 
 - [x] **PUBL-01**: User can publish a Markdown article to CSDN with all inline images uploaded to CSDN CDN
-- [ ] **PUBL-02**: User can publish a Markdown article to Juejin with all inline images uploaded to Juejin CDN
-- [ ] **PUBL-03**: User can publish an article to Zhihu with all inline images uploaded to Zhihu CDN (HTML format)
 - [x] **PUBL-04**: Articles are published as drafts by default; user must manually confirm final publish on platform
+
+> **Deferred to v2 (out of v1.0 scope):**
+> - ~~PUBL-02~~: Juejin publishing — deferred 2026-04-19, user decision
+> - ~~PUBL-03~~: Zhihu publishing — deferred 2026-04-19, user decision
 
 ### Image Upload
 
@@ -87,23 +89,23 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXPO-05 | Phase 1: Note Extraction | Complete |
 | EXPO-06 | Phase 2: ENML-to-Markdown Conversion | Complete |
 | PUBL-01 | Phase 5: CSDN Publishing | Complete |
-| PUBL-02 | Phase 6: Juejin Publishing | Pending |
-| PUBL-03 | Phase 7: Zhihu Publishing | Pending |
+| PUBL-02 | Deferred to v2 | Out of scope |
+| PUBL-03 | Deferred to v2 | Out of scope |
 | PUBL-04 | Phase 5: CSDN Publishing | Complete |
 | IMGU-01 | Phase 4: CSDN Image Upload | Complete |
 | IMGU-02 | Phase 4: CSDN Image Upload | Complete |
 | IMGU-03 | Phase 4: CSDN Image Upload | Complete |
 | IMGU-04 | Phase 4: CSDN Image Upload | Complete |
-| INTF-01 | Phase 8: CLI and Orchestration | Pending |
-| INTF-02 | Phase 9: Claude Code Skill | Pending |
-| INTF-03 | Phase 8: CLI and Orchestration | Pending |
+| INTF-01 | Phase 6: CLI and Orchestration | Pending |
+| INTF-02 | Phase 7: Claude Code Skill | Pending |
+| INTF-03 | Phase 6: CLI and Orchestration | Pending |
 | ROBU-01 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-02 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-03 | Phase 1: Note Extraction | Complete |
 
 **Coverage:**
-- v1 requirements: 20 total
-- Mapped to phases: 20
+- v1.0 requirements: 18 total (PUBL-02, PUBL-03 deferred to v2)
+- Mapped to phases: 18
 - Unmapped: 0
 
 ---
