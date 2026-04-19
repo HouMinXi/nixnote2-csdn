@@ -43,9 +43,11 @@ platforms:
     # Summary textarea (D-01f — summary from config.yaml platforms.csdn.summary)
     summary_input: "//div[@class='desc-box']//textarea[contains(@placeholder,'摘要：会在推荐、列表等场景外露')]"
 
-    # Draft save button — MUST be confirmed via Wave 0 live DOM inspection (D-02b, D-02c)
-    # Candidate XPath (unconfirmed — update with Wave 0 result before running Plan 05-02):
-    save_as_draft_btn: "//div[contains(@class,'modal__button-bar')]//button[contains(text(),'存为草稿')]"
+    # Draft save button — confirmed via Wave 0 live DOM inspection (2026-04-19)
+    # Button index 48 in metadata panel: class="button btn-b-normal ml16", text="保存为草稿"
+    # NOTE: button text is "保存为草稿" (not "存为草稿" — the plan assumed a substring)
+    # The metadata panel also has: "取消" (btn-b-normal), "定时发布" (btn-b-normal ml16), "发布文章" (btn-b-red ml16)
+    save_as_draft_btn: "//button[contains(@class,'btn-b-normal') and contains(normalize-space(),'保存为草稿')]"
 
     # Phase 5 metadata values (D-01d, D-01e, D-01f)
     # categories: list of CSDN specialist column names

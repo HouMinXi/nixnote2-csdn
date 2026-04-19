@@ -51,8 +51,8 @@ MINIMAL_CONFIG = {
             "visibility_parent_selector_tmpl": "//div[@class='switch-box']//label[contains(text(),'{visibility}')]/..",
             # Summary (upstream confirmed, Wave 0 to verify)
             "summary_input": "//div[@class='desc-box']//textarea[contains(@placeholder,'摘要：会在推荐、列表等场景外露')]",
-            # Draft save button — Wave 0 DOM inspection REQUIRED to confirm this XPath (D-02b)
-            "save_as_draft_btn": "//div[contains(@class,'modal__button-bar')]//button[contains(text(),'存为草稿')]",
+            # Draft save button — confirmed Wave 0 DOM inspection (2026-04-19): class="button btn-b-normal ml16", text="保存为草稿"
+            "save_as_draft_btn": "//button[contains(@class,'btn-b-normal') and contains(normalize-space(),'保存为草稿')]",
             # Metadata values (D-01d, D-01e, D-01f)
             "categories": ["程序那些事"],
             "visibility": "粉丝可见",
