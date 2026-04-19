@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 7 context gathered
-last_updated: "2026-04-19T16:33:49.585Z"
-last_activity: 2026-04-19 -- Phase 07 planning complete
+stopped_at: Completed 07-claude-code-skill-01-PLAN.md
+last_updated: "2026-04-19T16:58:14.335Z"
+last_activity: 2026-04-19
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 15
-  completed_plans: 13
-  percent: 87
+  completed_plans: 14
+  percent: 93
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-18)
 
 **Core value:** One command turns a NixNote2 note into a published blog post with all images intact on the platform's CDN
-**Current focus:** Phase 06 — cli-and-orchestration
+**Current focus:** Phase 07 — claude-code-skill
 
 ## Current Position
 
-Phase: 7
-Plan: Not started
+Phase: 07 (claude-code-skill) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-04-19 -- Phase 07 planning complete
+Last activity: 2026-04-19
 
 Progress: [████████████████████] 11/11 plans (100%)
 
@@ -67,6 +67,7 @@ Progress: [████████████████████] 11/11 p
 | Phase 05-csdn-publishing P01 | 30 | 4 tasks | 3 files |
 | Phase 05-csdn-publishing P02 | 45 | 2 tasks | 1 file |
 | Phase 06-cli-and-orchestration P01 | 10 | 3 tasks | 6 files |
+| Phase 07-claude-code-skill P01 | 10m | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -113,6 +114,7 @@ Recent decisions affecting current work:
 - [Phase 06-cli-and-orchestration]: BrowserConfig.chrome_profile_dir: str = '' — empty string triggers legacy ephemeral profile, non-empty uses persistent profile (D-03b)
 - [Phase 06-cli-and-orchestration]: PublishResult.failed_images: list[str] — signaling contract for partial upload failures between csdn_publisher.py and cli.py (D-04d)
 - [Phase 06-cli-and-orchestration]: pyproject.toml [project.dependencies] for click/rich (not optional-dependencies) — core runtime deps installed by default (D-05c, Pitfall 5)
+- [Phase 07-claude-code-skill]: nixnote2-pub script: Plan B (manual stub ~/.local/bin) used after Plan A (pip install -e .) failed due to pyproject.toml dependency array error
 
 ### Pending Todos
 
@@ -133,6 +135,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-19T15:39:56.179Z
-Stopped at: Phase 7 context gathered
-Resume file: .planning/phases/07-claude-code-skill/07-CONTEXT.md
+Last session: 2026-04-19T16:58:14.332Z
+Stopped at: Completed 07-claude-code-skill-01-PLAN.md
+Resume file: None

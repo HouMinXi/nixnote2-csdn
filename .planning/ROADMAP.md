@@ -119,12 +119,11 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. User can type `/nixnote2-export` in Claude Code and be guided through note selection and publishing
   2. The skill wraps the CLI and provides conversational interaction for platform selection and confirmation
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 07-01: TBD
-- [ ] 07-02: TBD
-- [ ] 07-03: TBD
+- [x] 07-01-PLAN.md -- Wave 0 gate: git worktree setup, pip install -e . for nixnote2-pub script, 21 RED test stubs in tests/test_finder.py (INTF-02)
+- [ ] 07-02-PLAN.md -- Wave 1 implementation: nixnote2_csdn/finder.py compound search, ~/.claude/skills/nixnote2-export/SKILL.md, three-cycle review, commit post-review-c3 (INTF-02)
 
 ## Progress
 
@@ -139,5 +138,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
 | 4. CSDN Image Upload | 2/2 | Complete    | 2026-04-19 |
 | 5. CSDN Publishing | 2/2 | Complete    | 2026-04-19 |
-| 6. CLI and Orchestration | 1/2 | In Progress|  |
-| 7. Claude Code Skill | 0/3 | Not started | - |
+| 6. CLI and Orchestration | 2/2 | Complete    | 2026-04-19 |
+| 7. Claude Code Skill | 1/2 | In Progress|  |
