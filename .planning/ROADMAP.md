@@ -94,8 +94,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [x] 05-01-PLAN.md -- Wave 0 gate: DraftSaveError + PublishResult in models.py, Phase 5 config keys in config.yaml.example, 15 RED test stubs in tests/test_csdn_publisher.py, live DOM inspection checkpoint for save_as_draft_btn (PUBL-01, PUBL-04)
-- [ ] 05-02-PLAN.md -- Wave 1 implementation: csdn_publisher.py with publish_to_csdn() 15-step pipeline and private helpers; turn 15 tests GREEN; three-cycle review; commit with post-review-c3 (PUBL-01, PUBL-04)
+- [x] 05-01-PLAN.md -- Wave 0 gate: DraftSaveError + PublishResult in models.py, Phase 5 config keys in config.yaml.example, 16 RED test stubs in tests/test_csdn_publisher.py, live DOM inspection checkpoint for save_as_draft_btn — XPath confirmed as //button[contains(@class,'btn-b-normal') and contains(normalize-space(),'保存为草稿')] (PUBL-01, PUBL-04)
+- [ ] 05-02-PLAN.md -- Wave 1 implementation: csdn_publisher.py with publish_to_csdn() 15-step pipeline and private helpers; turn 16 tests GREEN; three-cycle review; commit with post-review-c3 (PUBL-01, PUBL-04)
 
 ### Phase 6: Juejin Publishing
 **Goal**: User can publish a NixNote2 note to Juejin with images on Juejin's CDN
@@ -175,7 +175,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 2. ENML-to-Markdown Conversion | 2/2 | Complete    | 2026-04-18 |
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
 | 4. CSDN Image Upload | 2/2 | Complete    | 2026-04-19 |
-| 5. CSDN Publishing | 0/2 | Planning complete | - |
+| 5. CSDN Publishing | 1/2 | Executing | - |
 | 6. Juejin Publishing | 0/5 | Not started | - |
 | 7. Zhihu Publishing | 0/5 | Not started | - |
 | 8. CLI and Orchestration | 0/5 | Not started | - |

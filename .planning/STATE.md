@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 05-01 Tasks 1-3; paused at Task 4 Wave 0 DOM inspection checkpoint
-last_updated: "2026-04-19T05:03:03.746Z"
+stopped_at: Completed 05-01 all 4 tasks including Wave 0 DOM inspection; ready for 05-02
+last_updated: "2026-04-19"
 last_activity: 2026-04-19 -- Phase 05 execution started
 progress:
   total_phases: 9
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-04-18)
 ## Current Position
 
 Phase: 05 (csdn-publishing) — EXECUTING
-Plan: 1 of 2
-Status: Executing Phase 05
-Last activity: 2026-04-19 -- Phase 05 execution started
+Plan: 2 of 2
+Status: Executing Phase 05 — Plan 01 complete, Plan 02 next
+Last activity: 2026-04-19 -- Phase 05 Plan 01 complete (Wave 0 DOM inspection approved)
 
 Progress: [████████████████████] 7/7 plans (100%)
 
@@ -62,7 +62,7 @@ Progress: [████████████████████] 7/7 pla
 | Phase 03-selenium-infrastructure P02 | 8min | 2 tasks | 2 files |
 | Phase 03-selenium-infrastructure P03 | 6min | 2 tasks | 2 files |
 | Phase 04-csdn-image-upload P01 | 45 | 3 tasks | 3 files |
-| Phase 05-csdn-publishing P01 | 5 | 3 tasks | 3 files |
+| Phase 05-csdn-publishing P01 | 30 | 4 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -102,6 +102,8 @@ Recent decisions affecting current work:
 - [Phase 04-csdn-image-upload]: content_area uses CSS selector .cledit-section with get_attribute('innerText') — el.value is undefined
 - [Phase 04-csdn-image-upload]: image_upload_input only appears in DOM after toolbar image button is clicked — must click button first
 - [Phase 05-csdn-publishing]: DraftSaveError raises on save_as_draft_btn timeout — prevents accidental public publishing (PUBL-04 D-02b)
+- [Phase 05-csdn-publishing]: save_as_draft_btn confirmed via Wave 0 DOM inspection: //button[contains(@class,'btn-b-normal') and contains(normalize-space(),'保存为草稿')] — button text is "保存为草稿" (not "存为草稿" as assumed)
+- [Phase 05-csdn-publishing]: normalize-space() in XPath for whitespace robustness; class contains() preferred over exact match for forward-compatibility
 
 ### Pending Todos
 
@@ -122,6 +124,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-19T05:02:54.725Z
-Stopped at: Completed 05-01 Tasks 1-3; paused at Task 4 Wave 0 DOM inspection checkpoint
+Last session: 2026-04-19
+Stopped at: Completed 05-01 all 4 tasks; Wave 0 DOM inspection approved; ready for 05-02
 Resume file: None
