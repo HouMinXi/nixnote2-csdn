@@ -157,17 +157,24 @@ def _paste_content(
     """Clear editor content and paste CDN-rewritten Markdown via clipboard (D-06a/b/c).
 
     Sequence:
-      1. Click cledit-section to ensure editor focus (D-06c).
-      2. Ctrl+A to select all existing content (D-06b — clears upload stubs).
-      3. Delete to erase selection.
-      4. pyperclip.copy() + Ctrl+V to paste final_markdown (D-06a).
+      1. Escape to dismiss any floating AI bubble (润色/扩写/翻译 toolbar) that
+         appears after upload_images() inserts CDN URLs (D-06c UAT fix 2026-04-19).
+      2. JS click on cledit-section to ensure editor focus without interception.
+      3. Ctrl+A to select all existing content (D-06b — clears upload stubs).
+      4. Delete to erase selection.
+      5. pyperclip.copy() + Ctrl+V to paste final_markdown (D-06a).
 
     Uses pyperclip + ActionChains because CSDN editor uses CodeMirror, which
     rejects .value assignments and send_keys() for large content.
     """
-    # D-06c: click content area to ensure editor has focus
+    # D-06c: click content area to ensure editor has focus.
+    # Press Escape first to dismiss any floating AI bubble (润色/扩写/翻译 toolbar)
+    # that appears after upload_images() inserts CDN URLs — it would intercept the click.
+    # JS click bypasses ElementClickInterceptedException from any remaining overlay.
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+    time.sleep(0.3)
     content_el = find(driver, csdn_cfg["content_area"])
-    content_el.click()
+    driver.execute_script("arguments[0].click()", content_el)
 
     # D-06b: select all existing content (upload stubs from step 8), then delete
     ActionChains(driver).key_down(cmd_ctrl).send_keys("a").key_up(cmd_ctrl).perform()

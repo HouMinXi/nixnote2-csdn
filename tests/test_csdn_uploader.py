@@ -16,6 +16,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from selenium import webdriver
+from selenium.webdriver import Keys
 from selenium.common.exceptions import (
     ElementNotInteractableException,
     StaleElementReferenceException,
@@ -105,20 +106,66 @@ def local_paths(tmp_path):
 
 def test_upload_images_success(driver, sample_stubs, local_paths):
     """Successful upload for first stub: replacements contains CDN URL, failed is empty."""
-    mock_file_input = MagicMock()
+    # mock_element is returned by ALL find() calls (both toolbar button and file input).
+    # JS click assertion uses assert_any_call so it works regardless of call ordering.
+    mock_element = MagicMock()
 
     with patch("nixnote2_csdn.csdn_uploader.find") as mock_find, \
          patch("nixnote2_csdn.csdn_uploader.WebDriverWait") as mock_wait:
-        mock_find.return_value = mock_file_input
+        mock_find.return_value = mock_element
         mock_wait.return_value.until.return_value = CDN_URL_1
         result = upload_images(driver, [sample_stubs[0]], local_paths, MINIMAL_CONFIG)
 
     assert result.replacements[sample_stubs[0].md_ref] == CDN_URL_1
     assert result.failed == []
-    mock_file_input.send_keys.assert_called_once()
-    # Verify toolbar button was clicked before send_keys (Wave 0 DOM inspection requirement)
-    mock_file_input.click.assert_called_once()
+    mock_element.send_keys.assert_called_once()
+    # Verify toolbar button was clicked via JS (UAT fix 2026-04-19: JS click bypasses modal overlay).
+    # Both find() calls return mock_element; execute_script is called with the toolbar button element.
+    driver.execute_script.assert_any_call("arguments[0].click()", mock_element)
 
+
+def test_escape_sent_before_toolbar_button_click(driver, sample_stubs, local_paths):
+    """Escape is sent via ActionChains before the toolbar button JS click (UAT fix 2026-04-19).
+
+    Verifies that the pre-click Escape sequence in _upload_one is executed:
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform() must be called before
+    driver.execute_script(...) to dismiss any residual upload modal from a previous image.
+    """
+    actions_instance = MagicMock()
+    actions_instance.send_keys.return_value = actions_instance
+    actions_instance.perform.return_value = None
+
+    escape_call_order = []
+
+    def record_escape(key):
+        escape_call_order.append(('send_keys', key))
+        return actions_instance
+
+    def record_exec_script(script, *args):
+        escape_call_order.append(('execute_script',))
+        return None
+
+    actions_instance.send_keys.side_effect = record_escape
+    driver.execute_script.side_effect = record_exec_script
+
+    with patch("nixnote2_csdn.csdn_uploader.find") as mock_find, \
+         patch("nixnote2_csdn.csdn_uploader.WebDriverWait") as mock_wait, \
+         patch("nixnote2_csdn.csdn_uploader.ActionChains", return_value=actions_instance):
+        mock_find.return_value = MagicMock()
+        mock_wait.return_value.until.return_value = CDN_URL_1
+        upload_images(driver, [sample_stubs[0]], local_paths, MINIMAL_CONFIG)
+
+    # Escape (send_keys(Keys.ESCAPE)) must appear before execute_script in the call order.
+    escape_indices = [i for i, e in enumerate(escape_call_order)
+                      if e == ('send_keys', Keys.ESCAPE)]
+    exec_indices = [i for i, e in enumerate(escape_call_order)
+                    if e[0] == 'execute_script']
+    assert escape_indices, "ActionChains.send_keys(Keys.ESCAPE) was never called"
+    assert exec_indices, "driver.execute_script was never called"
+    # First Escape must precede the first execute_script (pre-click dismissal)
+    assert escape_indices[0] < exec_indices[0], (
+        "Escape must be sent before toolbar button JS click to dismiss residual modal"
+    )
 
 def test_upload_images_none_path_goes_to_failed(driver, sample_stubs, local_paths):
     """Stub with local_paths[hash]=None skips upload immediately and lands in failed."""
@@ -304,9 +351,10 @@ def test_sleep_called_between_retries(driver, sample_stubs, local_paths):
         ]
         upload_images(driver, [sample_stubs[0]], local_paths, MINIMAL_CONFIG)
 
-    # 2 failures before success = 2 sleep calls
-    assert mock_sleep.call_count == 2
-    mock_sleep.assert_called_with(2)
+    # 2 failures before success = 2 retry backoff sleeps of 2 seconds each.
+    # Additional sleep(0.3) calls exist for Escape timing (UAT fix 2026-04-19) — not counted here.
+    retry_sleeps = [c for c in mock_sleep.call_args_list if c == call(2)]
+    assert len(retry_sleeps) == 2
 
 
 # ---------------------------------------------------------------------------

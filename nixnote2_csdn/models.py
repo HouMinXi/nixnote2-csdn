@@ -74,7 +74,7 @@ class UploadResult:
 
     replacements: maps each ImageStub.md_ref to its bare CDN URL string.
         Key:   '![alt](images/hash.ext)'  (the full Markdown reference)
-        Value: 'https://img-blog.csdnimg.cn/...'  (bare CDN URL, no Markdown)
+        Value: 'https://i-blog.csdnimg.cn/...'  (bare CDN URL, no Markdown)
     failed: stubs that exhausted all retries with no CDN URL obtained.
         Callers should log or display these; md_ref in original Markdown
         is kept as-is (local path retained).

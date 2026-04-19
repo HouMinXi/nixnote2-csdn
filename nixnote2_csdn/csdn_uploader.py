@@ -21,6 +21,7 @@ from selenium.common.exceptions import (
     StaleElementReferenceException,
     TimeoutException,
 )
+from selenium.webdriver import ActionChains, Keys
 from selenium.webdriver.support.wait import WebDriverWait
 
 from nixnote2_csdn.browser import find
@@ -119,7 +120,12 @@ def _upload_one(
 
     # Step 1: Click toolbar button to open the image upload dialog.
     # File input only exists in DOM after this click (Wave 0 DOM inspection finding).
-    find(driver, csdn_cfg["image_upload_button"]).click()
+    # Escape first: dismisses any residual modal from the previous upload that didn't
+    # close automatically (UAT finding 2026-04-19). JS click bypasses any remaining overlay.
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+    time.sleep(0.3)
+    btn = find(driver, csdn_cfg["image_upload_button"])
+    driver.execute_script("arguments[0].click()", btn)
 
     # Step 2: Find the file input (appears after dialog opens) and send the file path.
     # find() uses WebDriverWait (10s default) so it naturally waits for the dialog DOM.
@@ -133,6 +139,10 @@ def _upload_one(
     cdn_url: str = WebDriverWait(driver, _UPLOAD_WAIT_S).until(
         _new_cdn_url_predicate(csdn_cfg["content_area"], set(seen_cdns))
     )
+    # Dismiss the upload modal after each upload so the toolbar is accessible for
+    # the next image. CSDN's upload dialog does not auto-close (UAT finding 2026-04-19).
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+    time.sleep(0.3)
     seen_cdns.add(cdn_url)
     return cdn_url
 
