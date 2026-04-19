@@ -27,7 +27,7 @@ from nixnote2_csdn.csdn_uploader import apply_cdn_urls, upload_images
 from nixnote2_csdn.converter import convert_enml
 from nixnote2_csdn.db import open_nixnote_db
 from nixnote2_csdn.extractor import get_note_by_lid
-from nixnote2_csdn.models import DraftSaveError, NotLoggedInError
+from nixnote2_csdn.models import DraftSaveError, NotLoggedInError, PublishResult
 from nixnote2_csdn.resources import materialize_images
 
 _log = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ def publish_to_csdn(
     config: dict,
     db_path: Path,
     output_dir: Path,
-) -> str | None:
+) -> PublishResult:
     """Publish a NixNote2 note to CSDN as a draft (PUBL-01, PUBL-04).
 
     Executes the full 15-step D-05a pipeline:
@@ -67,10 +67,9 @@ def publish_to_csdn(
         output_dir: Directory for materialized images (e.g., /tmp/nixnote2-publish/).
 
     Returns:
-        Draft URL string (e.g., https://editor.csdn.net/md/?articleId=...) if
-        articleId parameter is present in browser URL after save; None otherwise (D-04d).
-        No exception raised when None is returned — caller confirms success by absence
-        of exception.
+        PublishResult with draft_url (str if articleId found in browser URL, else None),
+        title (note title), and failed_images (filenames of images that failed CDN upload).
+        No exception raised when draft_url is None — caller checks PublishResult.draft_url.
 
     Raises:
         NotLoggedInError: Browser session not logged in to CSDN.
@@ -91,6 +90,8 @@ def publish_to_csdn(
             conn, markdown_result.image_stubs, db_path.parent, output_dir
         )
 
+    # note, markdown_result, local_paths are fully loaded into memory;
+    # the DB connection is closed but NoteData is a dataclass and local_paths are written disk files.
     _log.info("Publishing note LID=%s: %s", lid, note.title)
 
     # D-05a step 4: check login BEFORE opening new tab (Pitfall 4: check_login
@@ -139,8 +140,11 @@ def publish_to_csdn(
     # D-05a step 14: save as draft — NEVER click "确认发布" (PUBL-04)
     _save_as_draft(driver, csdn_cfg)
 
-    # D-05a step 15: extract and return draft URL
-    return _extract_draft_url(driver)
+    # D-05a step 15: extract draft URL and return PublishResult (Phase 6 D-04d contract)
+    draft_url = _extract_draft_url(driver)
+    # Extract filename from md_ref "![alt](images/hash.ext)" → "hash.ext" for user display
+    failed_images = [Path(s.md_ref.split("(", 1)[-1].rstrip(")")).name for s in upload_result.failed]
+    return PublishResult(draft_url=draft_url, title=note.title, failed_images=failed_images)
 
 
 # ---------------------------------------------------------------------------
@@ -303,7 +307,7 @@ def _save_as_draft(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
 
 
 def _extract_draft_url(driver: webdriver.Chrome) -> str | None:
-    """Extract draft URL from browser URL after save (D-04a/c/d).
+    """Extract draft URL from browser URL after save (D-04d).
 
     Parses the browser's current URL using urllib.parse.parse_qs() to extract
     the articleId query parameter. Returns the full URL if articleId is present,

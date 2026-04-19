@@ -22,13 +22,13 @@ from nixnote2_csdn.config import load_config, resolve_db_path
 from nixnote2_csdn.csdn_publisher import publish_to_csdn
 from nixnote2_csdn.db import open_nixnote_db
 from nixnote2_csdn.extractor import list_notes_by_notebook, search_notes
-from nixnote2_csdn.models import DraftSaveError, NotLoggedInError
+from nixnote2_csdn.models import DraftSaveError, NotLoggedInError, PublishResult
 
 _log = logging.getLogger(__name__)
 _out = Console()
 _err = Console(stderr=True)
 
-# Fixed output directory for materialized images (Pitfall 3 — must exist before publish_to_csdn)
+# Output directory for materialized images — single-user tool, /tmp is acceptable (Pitfall 3)
 OUTPUT_DIR = Path("/tmp/nixnote2-publish")
 
 
@@ -105,12 +105,12 @@ def cmd_list(ctx: click.Context, notebook: str, db: str | None) -> None:
     except Exception as exc:
         if ctx.obj["VERBOSE"]:
             traceback.print_exc()
-        _err.print(f"列表失败: {exc}")
+        _err.print(f"列出笔记失败: {exc}")
         sys.exit(1)
 
 
 @cli.command("publish")
-@click.argument("lid")
+@click.argument("lid", type=click.INT)
 @click.option(
     "--platform",
     default="csdn",
@@ -122,7 +122,7 @@ def cmd_list(ctx: click.Context, notebook: str, db: str | None) -> None:
 @click.pass_context
 def cmd_publish(
     ctx: click.Context,
-    lid: str,
+    lid: int,
     platform: str,
     db: str | None,
     config_path: str | None,
@@ -132,6 +132,11 @@ def cmd_publish(
     LID is the NixNote2 note ID (visible in nixnote2-pub search output).
     After successful publish, the draft URL is printed to stdout (INTF-03).
     """
+    if platform != "csdn":
+        _err.print(f"平台 '{platform}' 暂不支持，v1.0 仅支持 csdn。")
+        sys.exit(1)
+
+    result: PublishResult | None = None
     try:
         db_path = resolve_db_path(db)
         config = load_config(config_path)
@@ -139,9 +144,14 @@ def cmd_publish(
 
         with open_browser(config) as driver:
             result = _publish_with_login_retry(
-                ctx, lid, driver, config, db_path, OUTPUT_DIR
+                str(lid), driver, config, db_path, OUTPUT_DIR
             )
 
+    except NotLoggedInError:
+        if ctx.obj["VERBOSE"]:
+            traceback.print_exc()
+        _err.print("CSDN 登录验证失败，请手动重新登录后重试。")
+        sys.exit(1)
     except DraftSaveError:
         if ctx.obj["VERBOSE"]:
             traceback.print_exc()
@@ -153,38 +163,56 @@ def cmd_publish(
         _err.print(f"发布失败: {exc}")
         sys.exit(1)
 
-    # D-04d: partial image upload failure — list failed images and prompt user
-    if result.failed_images:
-        failed_names = ", ".join(result.failed_images)
-        _err.print(f"以下图片上传失败: {failed_names}")
-        if not click.confirm(
-            "是否继续保存草稿（失败图片将保留本地路径）",
-            default=False,
-        ):
-            _err.print("已取消")
-            sys.exit(1)
+    if not _handle_partial_failure(result):
+        _err.print("已取消")
+        sys.exit(1)
 
-    if result.draft_url:
+    if result and result.draft_url:
         _out.print(f"草稿已保存: {result.draft_url}")
     else:
         _err.print("草稿已保存，但未能提取文章 URL（请在 CSDN 编辑器中确认）。")
 
 
+def _handle_partial_failure(result: PublishResult | None) -> bool:
+    """D-04d: prompt user when some images failed to upload.
+
+    Returns True to continue saving the draft, False to abort.
+    """
+    if result is None or not result.failed_images:
+        return True
+    failed_names = ", ".join(result.failed_images)
+    _err.print(f"以下图片上传失败: {failed_names}")
+    try:
+        return click.confirm(
+            "是否继续保存草稿（失败图片将保留本地路径）",
+            default=False,
+        )
+    except click.Abort:
+        return False
+
+
 def _publish_with_login_retry(
-    ctx: click.Context,
     lid: str,
     driver,
     config: dict,
     db_path: Path,
     output_dir: Path,
-):
+) -> PublishResult:
     """Run publish_to_csdn(); on NotLoggedInError, navigate to login and retry once.
 
     D-03d: navigate to https://csdn.net/login, prompt user, block on input(), retry.
     Only retries once — if still not logged in after retry, raises NotLoggedInError
     which propagates to cmd_publish error handler.
 
-    Returns: PublishResult from publish_to_csdn()
+    Args:
+        lid: NixNote2 note LID as string (publish_to_csdn expects str).
+        driver: Selenium WebDriver instance from open_browser().
+        config: Loaded config dict from load_config().
+        db_path: Path to NixNote2 SQLite database.
+        output_dir: Directory for materialized image files.
+
+    Returns:
+        PublishResult with draft_url and any failed_images.
     """
     try:
         return publish_to_csdn(lid, driver, config, db_path, output_dir)
@@ -194,6 +222,8 @@ def _publish_with_login_retry(
         try:
             input("请在浏览器中完成 CSDN 登录，登录完成后按 Enter 继续...")
         except EOFError:
-            pass  # non-TTY test environment — proceed immediately
+            pass  # non-TTY environment — proceed to retry immediately
+        except KeyboardInterrupt:
+            raise NotLoggedInError("csdn")  # user cancelled login — abort, do not retry
         # Retry once after login
         return publish_to_csdn(lid, driver, config, db_path, output_dir)

@@ -144,7 +144,7 @@ def test_publish_to_csdn_success(driver, tmp_path, sample_note, sample_markdown_
         driver.current_url = draft_url
         result = publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
-    assert result == draft_url
+    assert result.draft_url == draft_url
 
 
 def test_publish_not_logged_in_raises(driver, tmp_path, sample_note, sample_markdown_result):
@@ -421,7 +421,7 @@ def test_publish_never_clicks_confirm_publish(driver, tmp_path, sample_note, sam
 
 
 def test_publish_returns_draft_url(driver, tmp_path, sample_note, sample_markdown_result):
-    """publish_to_csdn() returns the draft URL string when articleId is present in browser URL."""
+    """publish_to_csdn() returns PublishResult with draft_url when articleId is present in browser URL."""
     draft_url = "https://editor.csdn.net/md/?articleId=987654321"
 
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
@@ -439,7 +439,7 @@ def test_publish_returns_draft_url(driver, tmp_path, sample_note, sample_markdow
         driver.current_url = draft_url
         result = publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
-    assert result == draft_url
+    assert result.draft_url == draft_url
 
 
 def test_publish_returns_none_when_url_extraction_fails(driver, tmp_path, sample_note, sample_markdown_result):
@@ -459,7 +459,7 @@ def test_publish_returns_none_when_url_extraction_fails(driver, tmp_path, sample
         driver.current_url = "https://editor.csdn.net/md/"
         result = publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
-    assert result is None
+    assert result.draft_url is None
 
 
 # ---------------------------------------------------------------------------

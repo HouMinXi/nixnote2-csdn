@@ -1,23 +1,15 @@
-"""Tests for nixnote2_csdn.cli — Click CLI subcommands (INTF-01, INTF-03).
-
-Wave 0: All tests are RED (ImportError on 'from nixnote2_csdn.cli import cli')
-until Plan 06-02 creates nixnote2_csdn/cli.py.
-"""
+"""Tests for nixnote2_csdn.cli — Click CLI subcommands (INTF-01, INTF-03)."""
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 from click.testing import CliRunner
 
-# Import under test — will cause ImportError / collection failure until Plan 06-02 creates cli.py
-from nixnote2_csdn.cli import cli  # noqa: E402
-
+from nixnote2_csdn.cli import cli
 from nixnote2_csdn.models import (
     DraftSaveError,
     NotLoggedInError,
     PublishResult,
     SearchResult,
-    UploadResult,
 )
 
 # ---------------------------------------------------------------------------
@@ -40,6 +32,7 @@ MINIMAL_CONFIG = {
     },
 }
 
+
 # ---------------------------------------------------------------------------
 # INTF-01: search subcommand
 # ---------------------------------------------------------------------------
@@ -60,6 +53,7 @@ def test_search_returns_table():
     assert "Virtio Driver" in result.stdout
     assert "42" in result.stdout
 
+
 def test_list_returns_table():
     """nixnote2-pub list <notebook> exits 0 and prints a rich table with LID/Title/Tags (D-02c)."""
     runner = CliRunner(mix_stderr=False)
@@ -75,6 +69,7 @@ def test_list_returns_table():
     assert result.exit_code == 0, result.output
     assert "OVS Note" in result.stdout
     assert "10" in result.stdout
+
 
 # ---------------------------------------------------------------------------
 # INTF-01 + INTF-03: publish subcommand
@@ -93,6 +88,7 @@ def test_publish_happy_path():
         result = runner.invoke(cli, ["publish", "42", "--platform", "csdn"])
     assert result.exit_code == 0, result.output
 
+
 def test_publish_prints_url():
     """nixnote2-pub publish prints the draft URL on stdout after success (INTF-03)."""
     runner = CliRunner(mix_stderr=False)
@@ -107,13 +103,12 @@ def test_publish_prints_url():
         result = runner.invoke(cli, ["publish", "42"])
     assert url in result.stdout
 
+
 def test_publish_platform_default_csdn():
     """nixnote2-pub publish <lid> with no --platform flag defaults to csdn (D-01d)."""
     runner = CliRunner(mix_stderr=False)
 
     def fake_publish(lid, driver, config, db_path, output_dir):
-        # Verify platform is csdn (config keys accessed by publisher)
-        assert "csdn" in config.get("platforms", {})
         return PublishResult(draft_url="https://editor.csdn.net/md/?articleId=1", title="T")
 
     with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
@@ -125,18 +120,21 @@ def test_publish_platform_default_csdn():
         result = runner.invoke(cli, ["publish", "42"])
     assert result.exit_code == 0, result.output
 
+
 # ---------------------------------------------------------------------------
 # D-04a/b: Error UX
 # ---------------------------------------------------------------------------
 
 def test_error_clean_message_no_traceback():
-    """Without --verbose, errors show a clean one-line message and no Python traceback (D-04a)."""
+    """Without --verbose, errors show a clean message and no Python traceback in output (D-04a)."""
     runner = CliRunner(mix_stderr=False)
     with patch("nixnote2_csdn.cli.resolve_db_path", side_effect=FileNotFoundError("no db")):
         result = runner.invoke(cli, ["search", "anything"])
     assert result.exit_code == 1
-    assert "Traceback" not in result.output
-    assert "Traceback" not in (result.stderr or "")
+    combined = (result.output or "") + (result.stderr or "")
+    assert "Traceback" not in combined
+    assert "搜索失败" in combined
+
 
 def test_error_verbose_shows_traceback():
     """With --verbose, the full Python traceback is printed before the clean message (D-04b)."""
@@ -144,9 +142,9 @@ def test_error_verbose_shows_traceback():
     with patch("nixnote2_csdn.cli.resolve_db_path", side_effect=FileNotFoundError("no db")):
         result = runner.invoke(cli, ["--verbose", "search", "anything"])
     assert result.exit_code == 1
-    # --verbose must show traceback; stderr or stdout depending on impl
     combined = (result.output or "") + (result.stderr or "")
     assert "Traceback" in combined or "FileNotFoundError" in combined
+
 
 # ---------------------------------------------------------------------------
 # D-04d: Partial image failure prompt
@@ -158,7 +156,6 @@ def test_partial_failure_prompts_user():
     and CLI exits 0."""
     runner = CliRunner(mix_stderr=False)
     url = "https://editor.csdn.net/md/?articleId=42"
-    # PublishResult signals partial failure via failed_images field
     publish_result = PublishResult(
         draft_url=url,
         title="T",
@@ -173,6 +170,7 @@ def test_partial_failure_prompts_user():
         result = runner.invoke(cli, ["publish", "42"], input="y\n")
     assert result.exit_code == 0, result.output
     assert url in result.stdout
+
 
 def test_partial_failure_abort_on_no():
     """When partial failure prompt gets 'n', CLI prints '已取消' and exits 1 (D-04d)."""
@@ -193,6 +191,7 @@ def test_partial_failure_abort_on_no():
     combined = (result.output or "") + (result.stderr or "")
     assert "已取消" in combined
 
+
 # ---------------------------------------------------------------------------
 # D-03d: Login flow
 # ---------------------------------------------------------------------------
@@ -202,7 +201,6 @@ def test_not_logged_in_triggers_login_prompt():
     runner = CliRunner(mix_stderr=False)
     mock_driver = MagicMock()
     url = "https://editor.csdn.net/md/?articleId=1"
-    # First call raises NotLoggedInError; second (retry) returns PublishResult
     publish_side_effects = [
         NotLoggedInError("csdn"),
         PublishResult(draft_url=url, title="T"),
@@ -214,10 +212,9 @@ def test_not_logged_in_triggers_login_prompt():
         mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
         result = runner.invoke(cli, ["publish", "42"], input="\n")
-    # After retry succeeds, exit code must be 0
     assert result.exit_code == 0, result.output
-    # Login navigation must have been called on the driver
     mock_driver.get.assert_called_with("https://csdn.net/login")
+
 
 def test_login_retry_on_success():
     """After login prompt and Enter, publish_to_csdn is retried once and succeeds (D-03d)."""
@@ -236,6 +233,7 @@ def test_login_retry_on_success():
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
         result = runner.invoke(cli, ["publish", "42"], input="\n")
     assert url in result.stdout
+
 
 # ---------------------------------------------------------------------------
 # D-05d: --db flag
