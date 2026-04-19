@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: completed
-stopped_at: Completed 05-02 — publish_to_csdn() implemented, three-cycle review done, merged to master; Phase 5 COMPLETE
-last_updated: "2026-04-19T10:56:36.722Z"
+status: executing
+stopped_at: Completed 06-01-PLAN.md (Wave 0 gate)
+last_updated: "2026-04-19T13:41:21.920Z"
 last_activity: 2026-04-19
 progress:
-  total_phases: 9
+  total_phases: 7
   completed_phases: 5
-  total_plans: 11
-  completed_plans: 11
-  percent: 100
+  total_plans: 13
+  completed_plans: 12
+  percent: 92
 ---
 
 # Project State
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-18)
 
 **Core value:** One command turns a NixNote2 note into a published blog post with all images intact on the platform's CDN
-**Current focus:** Phase 05 — csdn-publishing
+**Current focus:** Phase 06 — cli-and-orchestration
 
 ## Current Position
 
-Phase: 6
-Plan: Not started
-Status: Phase 05 COMPLETE — both plans done, merged to master
+Phase: 06 (cli-and-orchestration) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
 Last activity: 2026-04-19
 
 Progress: [████████████████████] 11/11 plans (100%)
@@ -65,6 +65,7 @@ Progress: [████████████████████] 11/11 p
 | Phase 04-csdn-image-upload P01 | 45 | 3 tasks | 3 files |
 | Phase 05-csdn-publishing P01 | 30 | 4 tasks | 3 files |
 | Phase 05-csdn-publishing P02 | 45 | 2 tasks | 1 file |
+| Phase 06-cli-and-orchestration P01 | 10 | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,9 @@ Recent decisions affecting current work:
 - [Phase 05-csdn-publishing]: normalize-space() in XPath for whitespace robustness; class contains() preferred over exact match for forward-compatibility
 - [Phase 05-csdn-publishing P02]: pyperclip.copy() wrapped in try/except RuntimeError with xclip install hint (Pitfall 6 mitigation, Cycle 2 three-cycle review)
 - [Phase 05-csdn-publishing P02]: DraftSaveError chained from TimeoutException via 'from exc' for full traceback; __all__=['publish_to_csdn'] for explicit public API
+- [Phase 06-cli-and-orchestration]: BrowserConfig.chrome_profile_dir: str = '' — empty string triggers legacy ephemeral profile, non-empty uses persistent profile (D-03b)
+- [Phase 06-cli-and-orchestration]: PublishResult.failed_images: list[str] — signaling contract for partial upload failures between csdn_publisher.py and cli.py (D-04d)
+- [Phase 06-cli-and-orchestration]: pyproject.toml [project.dependencies] for click/rich (not optional-dependencies) — core runtime deps installed by default (D-05c, Pitfall 5)
 
 ### Pending Todos
 
@@ -128,6 +132,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-19
-Stopped at: Completed 05-02 — publish_to_csdn() implemented, three-cycle review done, merged to master; Phase 5 COMPLETE
+Last session: 2026-04-19T13:41:21.917Z
+Stopped at: Completed 06-01-PLAN.md (Wave 0 gate)
 Resume file: None

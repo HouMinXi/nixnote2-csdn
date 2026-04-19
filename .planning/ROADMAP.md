@@ -106,12 +106,11 @@ Plans:
   2. User can run `nixnote2-pub list <notebook>` and get notes in that notebook
   3. User can run `nixnote2-pub publish <LID> --platform csdn` and get the article published
   4. After successful publish, the CLI prints the article URL on the platform
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 06-01: TBD
-- [ ] 06-02: TBD
-- [ ] 06-03: TBD
+- [x] 06-01-PLAN.md -- Wave 0 gate: SearchResult.tags gap + BrowserConfig.chrome_profile_dir + browser.py persistent profile + pyproject.toml [project.dependencies]/[project.scripts] + config.yaml.example + 12 RED test stubs in tests/test_cli.py (INTF-01, INTF-03)
+- [ ] 06-02-PLAN.md -- Wave 1 implementation: nixnote2_csdn/cli.py Click CLI with search/list/publish subcommands; turn 12 tests GREEN; three-cycle review; commit post-review-c3 (INTF-01, INTF-03)
 
 ### Phase 7: Claude Code Skill
 **Goal**: User can trigger the entire pipeline with a single Claude Code command
@@ -140,5 +139,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 3. Selenium Infrastructure | 3/3 | Complete    | 2026-04-18 |
 | 4. CSDN Image Upload | 2/2 | Complete    | 2026-04-19 |
 | 5. CSDN Publishing | 2/2 | Complete    | 2026-04-19 |
-| 6. CLI and Orchestration | 0/3 | Not started | - |
+| 6. CLI and Orchestration | 1/2 | In Progress|  |
 | 7. Claude Code Skill | 0/3 | Not started | - |

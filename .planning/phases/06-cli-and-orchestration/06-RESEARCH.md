@@ -582,22 +582,22 @@ def test_search_happy_path():
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **`--limit N` for search subcommand (Claude's Discretion)**
+1. **`--limit N` for search subcommand (Claude's Discretion)** — RESOLVED
    - What we know: CONTEXT marks this as Claude's discretion
    - What's unclear: whether adding `--limit` adds useful value vs complexity
-   - Recommendation: add `--limit 50` with a default of 50 — prevents overwhelming output on large databases; easily removed if not wanted
+   - Resolution: implement `--limit N` with default 50 — prevents overwhelming output on large databases; easily removed if not wanted
 
-2. **output_dir cleanup policy**
+2. **output_dir cleanup policy** — RESOLVED
    - What we know: publish_to_csdn() materializes images to output_dir; they remain after publish
    - What's unclear: whether accumulated images in `/tmp/nixnote2-publish/` should be cleaned between runs
-   - Recommendation: do not clean — images are small, named by hash (idempotent), and useful for debugging
+   - Resolution: do not clean — images are small, named by hash (idempotent), and useful for debugging
 
-3. **Tags parsing edge case in SearchResult**
+3. **Tags parsing edge case in SearchResult** — RESOLVED
    - What we know: `NoteTable.tags` is a comma-separated string; `get_note_by_lid()` parses it as `[t.strip() for t in row["tags"].split(",") if t.strip()]`
    - What's unclear: whether `search_notes()` and `list_notes_by_notebook()` should apply the same parsing
-   - Recommendation: yes, apply same parsing for consistency; use the exact pattern from `get_note_by_lid()`
+   - Resolution: apply same `split(',') + strip` pattern for consistency; use the exact pattern from `get_note_by_lid()`
 
 ---
 

@@ -34,9 +34,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Interface
 
-- [ ] **INTF-01**: CLI entry point with subcommands: publish, export, search, list
+- [x] **INTF-01**: CLI entry point with subcommands: publish, export, search, list
 - [ ] **INTF-02**: Claude Code skill `/nixnote2-export` provides one-command workflow
-- [ ] **INTF-03**: CLI reports article URL after successful publish
+- [x] **INTF-03**: CLI reports article URL after successful publish
 
 ### Robustness
 
@@ -96,9 +96,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | IMGU-02 | Phase 4: CSDN Image Upload | Complete |
 | IMGU-03 | Phase 4: CSDN Image Upload | Complete |
 | IMGU-04 | Phase 4: CSDN Image Upload | Complete |
-| INTF-01 | Phase 6: CLI and Orchestration | Pending |
+| INTF-01 | Phase 6: CLI and Orchestration | Complete |
 | INTF-02 | Phase 7: Claude Code Skill | Pending |
-| INTF-03 | Phase 6: CLI and Orchestration | Pending |
+| INTF-03 | Phase 6: CLI and Orchestration | Complete |
 | ROBU-01 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-02 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-03 | Phase 1: Note Extraction | Complete |

@@ -36,14 +36,21 @@ created: 2026-04-19
 
 ## Per-Task Verification Map
 
-| Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
-|---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 6-01-01 | 01 | 0 | INTF-01 | unit stub | `pytest tests/test_cli.py -x` | ❌ W0 | ⬜ pending |
-| 6-01-02 | 01 | 0 | INTF-03 | unit stub | `pytest tests/test_cli.py::test_publish_prints_url -x` | ❌ W0 | ⬜ pending |
-| 6-02-01 | 02 | 1 | INTF-01 | unit (CliRunner) | `pytest tests/test_cli.py::test_search_happy_path -x` | ❌ W0 | ⬜ pending |
-| 6-02-02 | 02 | 1 | INTF-01 | unit (CliRunner) | `pytest tests/test_cli.py::test_list_happy_path -x` | ❌ W0 | ⬜ pending |
-| 6-02-03 | 02 | 1 | INTF-01 | unit (CliRunner) | `pytest tests/test_cli.py::test_publish_happy_path -x` | ❌ W0 | ⬜ pending |
-| 6-02-04 | 02 | 1 | INTF-03 | unit (CliRunner) | `pytest tests/test_cli.py::test_publish_prints_url -x` | ❌ W0 | ⬜ pending |
+| Task ID | Plan | Wave | Requirement | Test Function | Automated Command | File Exists | Status |
+|---------|------|------|-------------|---------------|-------------------|-------------|--------|
+| 6-01-Task1 | 01 | 0 | INTF-01 | `test_search_returns_table` | `pytest tests/test_cli.py::test_search_returns_table -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | INTF-01 | `test_list_returns_table` | `pytest tests/test_cli.py::test_list_returns_table -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | INTF-03 | `test_publish_prints_url` | `pytest tests/test_cli.py::test_publish_prints_url -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | INTF-01 | `test_publish_happy_path` | `pytest tests/test_cli.py::test_publish_happy_path -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-04a | `test_error_clean_message_no_traceback` | `pytest tests/test_cli.py::test_error_clean_message_no_traceback -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-04b | `test_error_verbose_shows_traceback` | `pytest tests/test_cli.py::test_error_verbose_shows_traceback -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-04d | `test_partial_failure_prompts_user` | `pytest tests/test_cli.py::test_partial_failure_prompts_user -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-04d | `test_partial_failure_abort_on_no` | `pytest tests/test_cli.py::test_partial_failure_abort_on_no -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-03d | `test_not_logged_in_triggers_login_prompt` | `pytest tests/test_cli.py::test_not_logged_in_triggers_login_prompt -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-03d | `test_login_retry_on_success` | `pytest tests/test_cli.py::test_login_retry_on_success -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-01d | `test_publish_platform_default_csdn` | `pytest tests/test_cli.py::test_publish_platform_default_csdn -x` | ❌ W0 | ⬜ pending |
+| 6-01-Task1 | 01 | 0 | D-05d | `test_db_path_override_with_flag` | `pytest tests/test_cli.py::test_db_path_override_with_flag -x` | ❌ W0 | ⬜ pending |
+| 6-02-Task1 | 02 | 1 | INTF-01+INTF-03 | all 12 tests GREEN | `pytest tests/test_cli.py -x` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -51,7 +58,8 @@ created: 2026-04-19
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_cli.py` — RED stubs for INTF-01 and INTF-03 (all import from nixnote2_csdn.cli — fails until Wave 1 creates the module)
+- [ ] `tests/test_cli.py` — 12 RED stubs covering INTF-01, INTF-03, D-04a/b, D-04d, D-03d, D-01d, D-05d
+  (all import from nixnote2_csdn.cli — fails until Wave 1 creates the module)
 - [ ] Existing `tests/conftest.py` — shared fixtures (already exists)
 
 ---
