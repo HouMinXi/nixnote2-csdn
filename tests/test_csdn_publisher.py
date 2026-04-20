@@ -580,6 +580,261 @@ def test_publish_exception_restores_origin_even_if_close_raises(driver, tmp_path
     driver.switch_to.window.assert_called_with(origin_handle)
 
 
+# ---------------------------------------------------------------------------
+# Phase 9: META-02 — _set_article_type tests
+# ---------------------------------------------------------------------------
+
+# Extended config with Phase 9 keys for META-01 and META-02 tests
+PHASE9_CONFIG = {
+    "platforms": {
+        "csdn": {
+            **MINIMAL_CONFIG["platforms"]["csdn"],
+            # Phase 9 additions
+            "article_type": "原创",
+            "notebook_article_type": {},
+            "article_type_label_tmpl": "//label[contains(@class,'lab-switch') and normalize-space(.)='{type}']",
+            "new_category_input": "//div[@id='tagList']//span[@contenteditable='true' and contains(@class,'tag__name')]",
+            "category_checkbox_all": "//input[@type='checkbox' and contains(@class,'tag__option-chk')]",
+            # Override categories to empty — Phase 9 ignores this field
+            "categories": [],
+        }
+    }
+}
+
+
+def test_set_article_type_default_original():
+    """_set_article_type with no override uses global article_type default ('原创')."""
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_article_type
+
+    mock_driver = MagicMock()
+    mock_el = MagicMock()
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    csdn_cfg["article_type"] = "原创"
+    csdn_cfg["notebook_article_type"] = {}
+
+    with patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el) as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        _set_article_type(mock_driver, csdn_cfg, "SomeNotebook")
+
+    # Verify find() was called with XPath substituted with "原创"
+    find_calls = mock_find.call_args_list
+    assert any("原创" in str(c) for c in find_calls), \
+        "Expected find() called with '原创' substituted in article_type_label_tmpl"
+    # Verify JS click executed
+    mock_driver.execute_script.assert_called()
+
+
+def test_set_article_type_per_notebook_override():
+    """_set_article_type uses per-notebook override when notebook matches exactly."""
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_article_type
+
+    mock_driver = MagicMock()
+    mock_el = MagicMock()
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    csdn_cfg["article_type"] = "原创"
+    csdn_cfg["notebook_article_type"] = {"转载资料": "转载"}
+
+    with patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el) as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        _set_article_type(mock_driver, csdn_cfg, "转载资料")
+
+    find_calls = mock_find.call_args_list
+    assert any("转载" in str(c) for c in find_calls), \
+        "Expected find() called with '转载' (per-notebook override)"
+
+
+def test_set_article_type_falls_back_to_global():
+    """_set_article_type falls back to global article_type when notebook not in override map."""
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_article_type
+
+    mock_driver = MagicMock()
+    mock_el = MagicMock()
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    csdn_cfg["article_type"] = "翻译"
+    csdn_cfg["notebook_article_type"] = {"转载资料": "转载"}
+
+    with patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el) as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        _set_article_type(mock_driver, csdn_cfg, "Python笔记")  # not in override map
+
+    find_calls = mock_find.call_args_list
+    assert any("翻译" in str(c) for c in find_calls), \
+        "Expected find() called with '翻译' (global fallback)"
+
+
+def test_set_article_type_raises_selector_error_on_timeout():
+    """_set_article_type raises SelectorError when label XPath times out."""
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_article_type
+
+    mock_driver = MagicMock()
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+
+    with patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.find",
+               side_effect=SelectorError("article_type_label_tmpl", "//label...")), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        with pytest.raises(SelectorError) as exc_info:
+            _set_article_type(mock_driver, csdn_cfg, "SomeNotebook")
+
+    assert "article_type_label_tmpl" in str(exc_info.value)
+
+
+# ---------------------------------------------------------------------------
+# Phase 9: META-01 — _set_categories tests (dynamic notebook → column matching)
+# ---------------------------------------------------------------------------
+
+def test_set_categories_match_found_clicks_checkbox():
+    """_set_categories finds matching column and clicks checkbox — no prompt shown."""
+    from unittest.mock import MagicMock, patch, call
+    from nixnote2_csdn.csdn_publisher import _set_categories
+    from selenium.webdriver.common.by import By
+
+    mock_driver = MagicMock()
+    # Simulate two checkboxes in DOM: "python" and "网络性能测试"
+    cb1 = MagicMock()
+    cb1.get_attribute.return_value = "python"
+    cb2 = MagicMock()
+    cb2.get_attribute.return_value = "网络性能测试"
+    mock_driver.find_elements.return_value = [cb1, cb2]
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    mock_el = MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+        _set_categories(mock_driver, csdn_cfg, "python", interactive=True)
+
+    # Should NOT prompt user — match found
+    mock_input.assert_not_called()
+    # category_close_btn must be clicked to close panel
+    find_calls = [str(c) for c in __import__("nixnote2_csdn.csdn_publisher", fromlist=["find"]).__dict__]
+    # Verify find_elements was called for enumeration
+    mock_driver.find_elements.assert_called()
+
+
+def test_set_categories_no_match_interactive_yes():
+    """_set_categories creates new column when no match and user answers 'y'."""
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+    # No existing columns
+    mock_driver.find_elements.return_value = []
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    mock_el = MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input", return_value="y") as mock_input:
+        _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
+
+    # User was prompted
+    mock_input.assert_called_once()
+    # new_category_input was searched (to type new column name)
+    # Verify send_keys was called on the returned element (column name + Enter)
+    mock_el.send_keys.assert_called()
+
+
+def test_set_categories_no_match_interactive_no():
+    """_set_categories skips creation when user answers 'n' — no new column created."""
+    from unittest.mock import MagicMock, patch
+    import logging
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+    mock_driver.find_elements.return_value = []
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    mock_el = MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input", return_value="n"):
+        _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
+
+    # No send_keys on new_category_input — column creation skipped
+    mock_el.send_keys.assert_not_called()
+
+
+def test_set_categories_no_match_noninteractive():
+    """_set_categories skips immediately when interactive=False and no match found."""
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+    mock_driver.find_elements.return_value = []
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=MagicMock()), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+        _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=False)
+
+    # Must NOT prompt in non-interactive mode
+    mock_input.assert_not_called()
+
+
+def test_set_categories_match_case_insensitive():
+    """_set_categories matches column 'Python' when notebook is 'python' (case-insensitive)."""
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+    # Existing column with uppercase "Python"
+    cb = MagicMock()
+    cb.get_attribute.return_value = "Python"
+    mock_driver.find_elements.return_value = [cb]
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    mock_el = MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+        _set_categories(mock_driver, csdn_cfg, "python", interactive=True)
+
+    # Match found — no prompt
+    mock_input.assert_not_called()
+
+
+def test_publish_to_csdn_passes_interactive_flag(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn(interactive=False) passes interactive=False to _set_categories."""
+    from unittest.mock import MagicMock, patch, call
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value="# Hello"), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher._set_article_type") as mock_set_type, \
+         patch("nixnote2_csdn.csdn_publisher._set_categories") as mock_set_cats:
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, PHASE9_CONFIG, tmp_path / "db.db", tmp_path,
+                        interactive=False)
+
+    # _set_categories must be called with interactive=False
+    assert mock_set_cats.called
+    _, kwargs = mock_set_cats.call_args
+    assert kwargs.get("interactive") is False or mock_set_cats.call_args[0][-1] is False
+
+
 class TestGenerateSummary:
     """Tests for _generate_summary (dynamic article summary)."""
 

@@ -51,14 +51,39 @@ platforms:
     save_as_draft_btn: "//button[contains(@class,'btn-b-normal') and contains(normalize-space(),'保存为草稿')]"
 
     # Phase 5 metadata values (D-01d, D-01e, D-01f)
-    # categories: list of CSDN specialist column names
-    # WARNING: each name must EXACTLY match CSDN's "我的专栏" page column name (Chinese string)
-    categories:
-      - 程序那些事
+    # [DEPRECATED — Phase 9] categories list is no longer used at runtime.
+    # Dynamic column matching from note.notebook replaces this field.
+    # Will be removed in Phase 10 documentation update.
+    categories: []
     # visibility: one of: "全部可见" | "仅我可见" | "粉丝可见" | "VIP可见"
     visibility: "粉丝可见"
     # summary: fixed per-project summary string shown in CSDN article list
     summary: ""
+
+    # Phase 9: Article type (META-02) — valid values: 原创 | 转载 | 翻译
+    article_type: "原创"
+    # Per-notebook article type override (optional). Key = NixNote2 notebook name (exact match).
+    # Uncomment and populate to override the global article_type for specific notebooks.
+    # notebook_article_type:
+    #   转载资料: "转载"
+    #   翻译笔记: "翻译"
+    notebook_article_type: {}
+
+    # Phase 9: New column creation input XPath (META-01)
+    # Confirmed via live DOM inspection 2026-04-21 (09-CONTEXT.md D-05)
+    # Element appears only after 新建分类专栏 button click; disappears on blur.
+    # Cannot be tested in check-selectors without side effects — in _CSDN_SKIP_KEYS.
+    new_category_input: "//div[@id='tagList']//span[@contenteditable='true' and contains(@class,'tag__name')]"
+
+    # Phase 9: Article type label template (META-02)
+    # {type} is substituted at runtime with article_type value (原创/转载/翻译)
+    # Added to _CSDN_SKIP_KEYS; check-selectors tests with formatted value "原创" in STATE 2.
+    article_type_label_tmpl: "//label[contains(@class,'lab-switch') and normalize-space(.)='{type}']"
+
+    # Phase 9: All category checkboxes in panel — for enumeration (META-01, ROBU-01)
+    # Used with driver.find_elements() to list existing CSDN columns.
+    # Added to _CSDN_SKIP_KEYS — enumeration key, no fixed element to verify presence.
+    category_checkbox_all: "//input[@type='checkbox' and contains(@class,'tag__option-chk')]"
 
   juejin:
     site: "https://juejin.cn/editor/drafts/new"
