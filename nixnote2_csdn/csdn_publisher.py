@@ -142,13 +142,15 @@ def publish_to_csdn(
         # D-05a step 11: set article title from NoteData.title (D-01b)
         _set_title(driver, csdn_cfg, note.title)
 
+        # D-05a step 11b: set article type — lab-switch labels are on the main editor page,
+        # NOT inside the metadata panel; must be clicked before publish_btn opens the panel.
+        _set_article_type(driver, csdn_cfg, note.notebook)
+
         # D-05a step 12: open metadata panel via "发布文章" button
         find(driver, csdn_cfg["publish_btn"], selector_key="publish_btn").click()
         time.sleep(1)  # allow CSS animation before finding panel elements (Pitfall 3)
 
         # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
-        # Phase 9: article type first (label always visible immediately after panel opens)
-        _set_article_type(driver, csdn_cfg, note.notebook)
         _set_tags(driver, csdn_cfg, note.tags)
         _set_categories(driver, csdn_cfg, note.notebook, interactive)
         _set_visibility(driver, csdn_cfg)
