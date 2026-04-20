@@ -186,12 +186,17 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
             return False
 
     def _click_and_wait(driver, xpath: str, wait_s: float = 0.8) -> bool:
-        """Click an element (with setup timeout=10) and wait for animation. Returns True on success."""
+        """Click an element via JS (bypasses AI-bubble intercepts) and wait for animation."""
         try:
+            # Dismiss any floating overlay (CSDN AI bubble) BEFORE finding the element,
+            # so the DOM is stable when WebDriverWait runs. If Escape is sent after
+            # finding, a DOM reflow causes StaleElementReferenceException on JS click.
+            ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+            _time.sleep(0.2)
             el = WebDriverWait(driver, 10).until(
                 EC.presence_of_element_located((By.XPATH, xpath))
             )
-            el.click()
+            driver.execute_script("arguments[0].click()", el)
             _time.sleep(wait_s)
             return True
         except SeleniumTimeoutException:
@@ -239,7 +244,7 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
         # Outer try/finally ensures Escape closes the panel regardless of outcome.
         metadata_opened = False
         try:
-            metadata_opened = _click_and_wait(driver, csdn_cfg["publish_btn"])
+            metadata_opened = _click_and_wait(driver, csdn_cfg["publish_btn"], wait_s=1.5)
             if not metadata_opened:
                 results.append(("publish_btn [click]", csdn_cfg["publish_btn"], False))
                 all_passed = False
