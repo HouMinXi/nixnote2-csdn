@@ -156,8 +156,11 @@ Plans:
   1. User publishes a note and the CSDN article type field shows "原创" (or the configured value) without manual intervention
   2. User publishes a note from Notebook "Python" and the CSDN specialist column panel shows a matching or newly created category — no fixed category name is hardcoded in config.yaml
   3. When the Notebook name does not match any existing CSDN column, the tool creates a new column with that name and continues publishing
-**Plans**: TBD
-**UI hint**: yes
+**Plans**: 2 plans
+
+Plans:
+- [x] 09-01-PLAN.md -- Wave 1: worktree setup + config.yaml/config.yaml.example Phase 9 keys (article_type, notebook_article_type, article_type_label_tmpl, new_category_input, category_checkbox_all) + 10 RED test stubs in test_csdn_publisher.py (META-01, META-02)
+- [x] 09-02-PLAN.md -- Wave 2: csdn_publisher.py _set_article_type() + _match_column() + dynamic _set_categories() + publish_to_csdn() interactive param; cli.py _CSDN_SKIP_KEYS extension + STATE 2 article_type check + interactive propagation; three-cycle review; commit post-review-c3 (META-01, META-02)
 
 ### Phase 10: User Documentation
 **Goal**: A new user can install, configure, and publish their first note by reading only the README
@@ -185,5 +188,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 | 6. CLI and Orchestration | 2/2 | Complete    | 2026-04-19 |
 | 7. Claude Code Skill | 1/2 | In Progress | - |
 | 8. Selector Stability and Error Clarity | 2/2 | Complete    | 2026-04-20 |
-| 9. Publish Metadata Completeness | 0/? | Not started | - |
+| 9. Publish Metadata Completeness | 0/2 | Planning complete | - |
 | 10. User Documentation | 0/? | Not started | - |
