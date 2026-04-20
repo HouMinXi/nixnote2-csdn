@@ -25,6 +25,8 @@ from selenium import webdriver
 from selenium.webdriver import ActionChains, Keys
 
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
 from nixnote2_csdn.browser import check_login, find
 from nixnote2_csdn.csdn_uploader import apply_cdn_urls, upload_images
@@ -305,6 +307,12 @@ def _set_article_type(
 def _match_column(notebook: str, columns: list[str]) -> str | None:
     """Return exact column value string if case-insensitive match found, else None.
 
+    Strips leading/trailing whitespace from both sides before comparison to
+    defend against CSDN DOM values with surrounding spaces and NixNote2 SQLite
+    notebook names with accidental padding.
+    Returns the exact CSDN column value (not the notebook string) so that
+    category_checkbox_tmpl.format(category=...) uses the DOM-stored casing.
+
     Args:
         notebook: NoteData.notebook value (case may differ from CSDN column value).
         columns: List of existing CSDN column value attribute strings.
@@ -313,9 +321,9 @@ def _match_column(notebook: str, columns: list[str]) -> str | None:
         The exact CSDN column string (not notebook) for use in XPath substitution,
         or None if no case-insensitive match found.
     """
-    notebook_lower = notebook.lower()
+    notebook_lower = notebook.strip().lower()
     for col in columns:
-        if col.lower() == notebook_lower:
+        if col.strip().lower() == notebook_lower:
             return col
     return None
 
@@ -344,11 +352,12 @@ def _set_categories(
       4. Close panel (in finally — always executed, even on exception).
 
     Anti-patterns avoided:
-      - No fixed sleeps for DOM settle: find() (using WebDriverWait) confirms element presence.
+      - For new-column checkbox wait: WebDriverWait(5) replaces fixed sleep (async DOM update).
       - try/finally ensures panel is always closed on exception (Kimi review HIGH concern).
       - find_elements uses XPath from config (ROBU-01 — no XPath literals in Python source).
-      - checkbox already-selected guard via is_selected() before click.
+      - checkbox already-selected guard via is_selected() before click (idempotency).
       - Single send_keys(name + Keys.ENTER) call on contenteditable span (blur-race mitigation).
+      - Empty notebook guard at function entry: skip gracefully without opening panel.
 
     Args:
         driver: Active Selenium Chrome WebDriver.
@@ -356,6 +365,11 @@ def _set_categories(
         notebook: NoteData.notebook value for matching against CSDN columns.
         interactive: When False, skips prompt and logs warning on no-match.
     """
+    # Guard: empty notebook cannot match any CSDN column — skip gracefully
+    if not notebook:
+        _log.warning("笔记 notebook 为空，跳过专栏分类设置")
+        return
+
     # Phase 9: if category_checkbox_all key is absent, fall back to legacy static categories
     # (backward-compatible: old config without Phase 9 keys still works via deprecated path)
     if "category_checkbox_all" not in csdn_cfg:
@@ -432,10 +446,14 @@ def _set_categories(
                         selector_key="new_category_input",
                     )
                     input_el.send_keys(notebook + Keys.ENTER)
-                    time.sleep(1)  # allow DOM to settle after column creation (A6)
-                    # Click newly created checkbox
+                    # Wait for new checkbox to appear in DOM (WebDriverWait replaces fixed sleep —
+                    # CSDN column creation is async; fixed 1-second sleep is unreliable on slow
+                    # connections. TimeoutException here propagates to caller (T-09-06 accepted).
                     new_selector = csdn_cfg["category_checkbox_tmpl"].format(
                         category=notebook
+                    )
+                    WebDriverWait(driver, 5).until(
+                        EC.presence_of_element_located((By.XPATH, new_selector))
                     )
                     new_cb = find(driver, new_selector, selector_key="category_checkbox_tmpl")
                     if not new_cb.is_selected():
