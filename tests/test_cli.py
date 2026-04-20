@@ -10,6 +10,7 @@ from nixnote2_csdn.models import (
     NotLoggedInError,
     PublishResult,
     SearchResult,
+    SelectorError,
 )
 
 # ---------------------------------------------------------------------------
@@ -252,3 +253,24 @@ def test_db_path_override_with_flag():
         result = runner.invoke(cli, ["search", "--db", "/custom/nixnote.db", "kw"])
     assert result.exit_code == 1
     assert captured_db_arg == ["/custom/nixnote.db"]
+
+
+# ---------------------------------------------------------------------------
+# STAB-02: SelectorError handler in cmd_publish
+# ---------------------------------------------------------------------------
+
+def test_publish_selector_error_exits_1_with_actionable_message():
+    """SelectorError raises in publish → CLI exits 1 with key-specific message (STAB-02, D-01)."""
+    runner = CliRunner(mix_stderr=False)
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn",
+               side_effect=SelectorError("summary_input", "//div//textarea")):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42"])
+    assert result.exit_code == 1
+    combined = (result.output or "") + (result.stderr or "")
+    assert "summary_input" in combined
+    assert "config.yaml" in combined

@@ -7,7 +7,7 @@ import pytest
 from selenium.common.exceptions import TimeoutException, WebDriverException
 
 from nixnote2_csdn.browser import _create_driver, check_login, find, open_browser
-from nixnote2_csdn.models import NotLoggedInError
+from nixnote2_csdn.models import NotLoggedInError, SelectorError
 
 
 # --- Fixtures ---
@@ -234,3 +234,40 @@ def test_create_driver_launch_cleans_up_tmp_profile_on_chrome_failure():
         with pytest.raises(WebDriverException):
             _create_driver(config)
     mock_rmtree.assert_called_once_with("/tmp/chrome-nixnote2-test", ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# find() SelectorError wrapping tests (STAB-01)
+# ---------------------------------------------------------------------------
+
+
+def test_find_raises_selector_error_on_timeout():
+    """find() raises SelectorError (not TimeoutException) on timeout (STAB-01, D-01)."""
+    driver = MagicMock()
+    with patch("nixnote2_csdn.browser.WebDriverWait") as mock_wait:
+        mock_wait.return_value.until.side_effect = TimeoutException()
+        with pytest.raises(SelectorError) as exc_info:
+            find(driver, "//div[@class='missing']", selector_key="test_key")
+    assert exc_info.value.selector_key == "test_key"
+    assert exc_info.value.selector_value == "//div[@class='missing']"
+
+
+def test_find_chains_original_timeout_exception():
+    """SelectorError.__cause__ is the original TimeoutException (full traceback preserved)."""
+    driver = MagicMock()
+    original_exc = TimeoutException("original")
+    with patch("nixnote2_csdn.browser.WebDriverWait") as mock_wait:
+        mock_wait.return_value.until.side_effect = original_exc
+        with pytest.raises(SelectorError) as exc_info:
+            find(driver, "//div", selector_key="k")
+    assert exc_info.value.__cause__ is original_exc
+
+
+def test_find_selector_key_defaults_to_empty():
+    """selector_key defaults to empty string — backward compatible with existing callers."""
+    driver = MagicMock()
+    with patch("nixnote2_csdn.browser.WebDriverWait") as mock_wait:
+        mock_wait.return_value.until.side_effect = TimeoutException()
+        with pytest.raises(SelectorError) as exc_info:
+            find(driver, "//div")  # no selector_key argument
+    assert exc_info.value.selector_key == ""

@@ -23,7 +23,7 @@ from selenium.common.exceptions import (
     TimeoutException,
 )
 
-from nixnote2_csdn.models import ImageStub, UploadResult
+from nixnote2_csdn.models import ImageStub, SelectorError, UploadResult
 
 # Import under test — will cause ImportError / collection failure until Plan 02 creates the module
 from nixnote2_csdn.csdn_uploader import (  # noqa: E402
@@ -416,3 +416,27 @@ def test_cdn_url_predicate_extracts_new_url():
         result = predicate(mock_driver)
 
     assert result == CDN_URL_1
+
+
+# ---------------------------------------------------------------------------
+# STAB-01 regression: _new_cdn_url_predicate handles SelectorError gracefully
+# ---------------------------------------------------------------------------
+
+def test_new_cdn_url_predicate_handles_selector_error():
+    """_new_cdn_url_predicate returns False (not raise) when find() raises SelectorError.
+
+    After Phase 8, find() no longer raises TimeoutException — it raises SelectorError.
+    _new_cdn_url_predicate must catch SelectorError so WebDriverWait can continue
+    polling rather than crashing (STAB-01 regression guard).
+    """
+    from nixnote2_csdn.csdn_uploader import _new_cdn_url_predicate
+
+    driver = MagicMock()
+    before_urls: set = set()
+
+    with patch("nixnote2_csdn.csdn_uploader.find",
+               side_effect=SelectorError("content_area", "//div")):
+        predicate = _new_cdn_url_predicate("//div", before_urls)
+        result = predicate(driver)
+
+    assert result is False, "predicate must return False when find() raises SelectorError"
