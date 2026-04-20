@@ -274,3 +274,166 @@ def test_publish_selector_error_exits_1_with_actionable_message():
     combined = (result.output or "") + (result.stderr or "")
     assert "summary_input" in combined
     assert "config.yaml" in combined
+
+
+# ---------------------------------------------------------------------------
+# STAB-02: check-selectors subcommand (D-02)
+# ---------------------------------------------------------------------------
+
+def test_check_selectors_all_pass_exits_0():
+    """check-selectors exits 0 when all selectors found in live DOM (STAB-02, D-02)."""
+    runner = CliRunner(mix_stderr=False)
+
+    # Minimal config with only selectors that the state-machine will exercise
+    check_config = {
+        "browser": {
+            "mode": "attach",
+            "debugger_address": "127.0.0.1:9222",
+            "service_location": "",
+            "stealth_js_path": "",
+            "chrome_profile_dir": "",
+        },
+        "platforms": {
+            "csdn": {
+                "site": "https://editor.csdn.net/md/",
+                "login_indicator": "//div[@class='article-bar']",
+                "title_input": "//input[@placeholder='title']",
+                "content_area": "//div[contains(@class,'cledit-section')]",
+                "publish_btn": "//button[contains(text(),'发布文章')]",
+                "add_tag_btn": "//button[contains(text(),'添加文章标签')]",
+                "tags_input": "//input[@placeholder='tag']",
+                "tags_close_btn": "//button[contains(text(),'确定')]",
+                "add_category_btn": "//button[contains(text(),'新建分类专栏')]",
+                "category_close_btn": "//button[@class='close']",
+                "summary_input": "//div//textarea",
+                "save_as_draft_btn": "//button[contains(text(),'保存为草稿')]",
+                # Non-selector keys (should be skipped without error)
+                "visibility": "全部可见",
+                "categories": [],
+                "summary": "",
+            }
+        },
+    }
+
+    mock_driver = MagicMock()
+    mock_driver.current_url = "https://editor.csdn.net/md/"
+
+    with patch("nixnote2_csdn.cli.load_config", return_value=check_config), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.check_login", return_value=True), \
+         patch("nixnote2_csdn.cli.WebDriverWait") as mock_wdw:
+        mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        # All WebDriverWait.until() calls succeed (element found)
+        mock_wdw.return_value.until.return_value = MagicMock()
+        result = runner.invoke(cli, ["check-selectors"])
+
+    assert result.exit_code == 0, result.output
+    combined = (result.output or "") + (result.stderr or "")
+    assert "PASS" in combined
+
+
+def test_check_selectors_fail_exits_1():
+    """check-selectors exits 1 when at least one selector times out (STAB-02, D-02)."""
+    from selenium.common.exceptions import TimeoutException as SeleniumTimeout
+    runner = CliRunner(mix_stderr=False)
+
+    check_config = {
+        "browser": {
+            "mode": "attach",
+            "debugger_address": "127.0.0.1:9222",
+            "service_location": "",
+            "stealth_js_path": "",
+            "chrome_profile_dir": "",
+        },
+        "platforms": {
+            "csdn": {
+                "site": "https://editor.csdn.net/md/",
+                "login_indicator": "//div[@class='article-bar']",
+                "title_input": "//input[@placeholder='title']",
+                "content_area": "//div[contains(@class,'cledit-section')]",
+                "publish_btn": "//button[contains(text(),'发布文章')]",
+                "add_tag_btn": "//button[contains(text(),'添加文章标签')]",
+                "tags_input": "//input[@placeholder='tag']",
+                "tags_close_btn": "//button[contains(text(),'确定')]",
+                "add_category_btn": "//button[contains(text(),'新建分类专栏')]",
+                "category_close_btn": "//button[@class='close']",
+                "summary_input": "//div//textarea",
+                "save_as_draft_btn": "//button[contains(text(),'保存为草稿')]",
+                "visibility": "全部可见",
+                "categories": [],
+                "summary": "",
+            }
+        },
+    }
+
+    mock_driver = MagicMock()
+    call_count = {"n": 0}
+
+    def wdw_side_effect(driver_arg, timeout_arg):
+        mock_wdw_instance = MagicMock()
+        if timeout_arg == 3:
+            # Selector-level check with SELECTOR_TIMEOUT=3: fail on first call
+            call_count["n"] += 1
+            if call_count["n"] == 1:
+                mock_wdw_instance.until.side_effect = SeleniumTimeout("selector timed out")
+            else:
+                mock_wdw_instance.until.return_value = MagicMock()
+        else:
+            # Setup/navigation calls (timeout != 3): succeed
+            mock_wdw_instance.until.return_value = MagicMock()
+        return mock_wdw_instance
+
+    with patch("nixnote2_csdn.cli.load_config", return_value=check_config), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.check_login", return_value=True), \
+         patch("nixnote2_csdn.cli.WebDriverWait", side_effect=wdw_side_effect):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["check-selectors"])
+
+    assert result.exit_code == 1
+    combined = (result.output or "") + (result.stderr or "")
+    assert "FAIL" in combined
+
+
+def test_check_selectors_not_logged_in_exits_1():
+    """check-selectors exits 1 immediately when check_login returns False (MEDIUM review concern)."""
+    runner = CliRunner(mix_stderr=False)
+
+    check_config = {
+        "browser": {
+            "mode": "attach",
+            "debugger_address": "127.0.0.1:9222",
+            "service_location": "",
+            "stealth_js_path": "",
+            "chrome_profile_dir": "",
+        },
+        "platforms": {
+            "csdn": {
+                "site": "https://editor.csdn.net/md/",
+                "login_indicator": "//div[@class='article-bar']",
+                "title_input": "//input[@placeholder='title']",
+                "publish_btn": "//button[contains(text(),'发布文章')]",
+                "visibility": "全部可见",
+                "categories": [],
+                "summary": "",
+            }
+        },
+    }
+
+    mock_driver = MagicMock()
+
+    with patch("nixnote2_csdn.cli.load_config", return_value=check_config), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.check_login", return_value=False):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["check-selectors"])
+
+    assert result.exit_code == 1
+    # Should NOT have called driver.get() for the editor URL (check_login handles navigation)
+    mock_driver.get.assert_not_called()
+    combined = (result.output or "") + (result.stderr or "")
+    # Some message about login failure
+    assert len(combined.strip()) > 0
