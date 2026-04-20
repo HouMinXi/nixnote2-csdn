@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: CSDN 发布质量提升
 status: executing
-stopped_at: v1.1 roadmap created
-last_updated: "2026-04-20T10:16:04.998Z"
-last_activity: 2026-04-20 -- Phase 8 planning complete
+stopped_at: Completed 08-01-PLAN.md (SelectorError implementation)
+last_updated: "2026-04-20T11:43:07.961Z"
+last_activity: 2026-04-20
 progress:
   total_phases: 10
   completed_phases: 7
   total_plans: 17
-  completed_plans: 15
-  percent: 88
+  completed_plans: 16
+  percent: 94
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-20)
 
 **Core value:** One command turns a NixNote2 note into a published blog post with all images intact on the platform's CDN
-**Current focus:** v1.1 roadmap defined — Phase 8 is next
+**Current focus:** Phase 08 — selector-stability-and-error-clarity
 
 ## Current Position
 
-Phase: Phase 8 discuss complete — awaiting /gsd-plan-phase 8
-Plan: —
+Phase: 08 (selector-stability-and-error-clarity) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-04-20 -- Phase 8 planning complete
+Last activity: 2026-04-20
 
 Progress (v1.1): [                    ] 0/3 phases complete
 
@@ -77,6 +77,7 @@ Progress (v1.1): [                    ] 0/3 phases complete
 | Phase 06-cli-and-orchestration P01 | 10 | 3 tasks | 6 files |
 | Phase 07-claude-code-skill P01 | 10m | 2 tasks | 2 files |
 | Phase 07-claude-code-skill P02 | ~3h | 4 tasks | 2 files (+ SKILL.md global) |
+| Phase 08 P01 | 25min | 5 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -127,6 +128,8 @@ Recent decisions affecting current work:
 - [v1.1 Roadmap]: Phase 8 before Phase 9 — selector stability must be solid before adding more metadata panel interactions (dynamic categories touch same DOM region)
 - [v1.1 Roadmap]: META-01 and META-02 combined in Phase 9 — both are metadata panel fields added during publish, same DOM region, natural grouping
 - [v1.1 Roadmap]: Phase 10 (docs) last — documents the final v1.1 feature set, not intermediate state
+- [Phase 08]: SelectorError inherits Exception directly (not DraftSaveError/TimeoutException) for semantic clarity; selector_key defaults to empty string for backward compatibility
+- [Phase 08]: _save_as_draft() catches SelectorError and re-raises as DraftSaveError(f"保存为草稿 failed: {exc}") to propagate config.yaml pointer while preserving PUBL-04 semantics
 
 ### Pending Todos
 
@@ -147,6 +150,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-20T12:00:00.000Z
-Stopped at: v1.1 roadmap created
+Last session: 2026-04-20T11:43:07.957Z
+Stopped at: Completed 08-01-PLAN.md (SelectorError implementation)
 Resume file: None

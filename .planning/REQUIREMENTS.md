@@ -55,8 +55,8 @@ Requirements for publish quality and documentation milestone.
 
 ### 发布稳定性（STAB）
 
-- [ ] **STAB-01**: 排查并修复发布元数据面板 Selenium 选择器过期导致流程卡住的问题
-- [ ] **STAB-02**: 发布失败时报错信息明确指向具体失败步骤（哪个字段/选择器失败）
+- [x] **STAB-01**: 排查并修复发布元数据面板 Selenium 选择器过期导致流程卡住的问题
+- [x] **STAB-02**: 发布失败时报错信息明确指向具体失败步骤（哪个字段/选择器失败）
 
 ### 文档（DOC）
 
@@ -126,8 +126,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROBU-01 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-02 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-03 | Phase 1: Note Extraction | Complete |
-| STAB-01 | Phase 8: Selector Stability and Error Clarity | Pending |
-| STAB-02 | Phase 8: Selector Stability and Error Clarity | Pending |
+| STAB-01 | Phase 8: Selector Stability and Error Clarity | Complete |
+| STAB-02 | Phase 8: Selector Stability and Error Clarity | Complete |
 | META-01 | Phase 9: Publish Metadata Completeness | Pending |
 | META-02 | Phase 9: Publish Metadata Completeness | Pending |
 | DOC-01 | Phase 10: User Documentation | Pending |
