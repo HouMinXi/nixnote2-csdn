@@ -21,6 +21,9 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode (completed 2026-04-19)
 - [ ] **Phase 6: CLI and Orchestration** - Click-based CLI with subcommands and post-publish URL reporting
 - [ ] **Phase 7: Claude Code Skill** - One-command `/nixnote2-export` workflow for Claude Code
+- [ ] **Phase 8: Selector Stability and Error Clarity** - Diagnose and fix stuck publish selectors; make failure errors point to the exact failing step (v1.1)
+- [ ] **Phase 9: Publish Metadata Completeness** - Add article type field and dynamic category selection from Notebook name (v1.1)
+- [ ] **Phase 10: User Documentation** - README with install guide, config.yaml reference, and skill usage walkthrough (v1.1)
 
 ## Phase Details
 
@@ -125,10 +128,47 @@ Plans:
 - [x] 07-01-PLAN.md -- Wave 0 gate: git worktree setup, pip install -e . for nixnote2-pub script, 21 RED test stubs in tests/test_finder.py (INTF-02)
 - [ ] 07-02-PLAN.md -- Wave 1 implementation: nixnote2_csdn/finder.py compound search, ~/.claude/skills/nixnote2-export/SKILL.md, three-cycle review, commit post-review-c3 (INTF-02)
 
+---
+
+## Milestone v1.1: CSDN 发布质量提升
+
+Phases 8-10 deliver publish quality improvements, selector stability fixes, and user documentation.
+
+### Phase 8: Selector Stability and Error Clarity
+**Goal**: The publish pipeline never silently hangs on a stale selector, and any failure points directly to the broken field
+**Depends on**: Phase 7 (builds on complete publish pipeline)
+**Requirements**: STAB-01, STAB-02
+**Success Criteria** (what must be TRUE):
+  1. A publish run that previously hung at a metadata panel step now raises a named exception (e.g., `SelectorError`) with the exact selector and step name in the message
+  2. Running the publish command against the live CSDN editor completes without timing out on any metadata field
+  3. When a selector fails, the error log entry is specific enough that the user can open config.yaml and update only the broken selector key
+**Plans**: TBD
+
+### Phase 9: Publish Metadata Completeness
+**Goal**: Every CSDN article is published with correct article type and a category that matches the note's Notebook
+**Depends on**: Phase 8 (selector stability must be solid before adding more metadata interactions)
+**Requirements**: META-01, META-02
+**Success Criteria** (what must be TRUE):
+  1. User publishes a note and the CSDN article type field shows "原创" (or the configured value) without manual intervention
+  2. User publishes a note from Notebook "Python" and the CSDN specialist column panel shows a matching or newly created category — no fixed category name is hardcoded in config.yaml
+  3. When the Notebook name does not match any existing CSDN column, the tool creates a new column with that name and continues publishing
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 10: User Documentation
+**Goal**: A new user can install, configure, and publish their first note by reading only the README
+**Depends on**: Phase 9 (documents the final feature set, not intermediate state)
+**Requirements**: DOC-01, DOC-02, DOC-03
+**Success Criteria** (what must be TRUE):
+  1. A developer can follow the README install section to set up Chrome debug mode, ChromeDriver, and the Python package without needing to consult source code
+  2. Every config.yaml field (including visibility options and categories behavior) is described in the README with valid values and examples
+  3. The README explains how to invoke `/nixnote2-export` in Claude Code and what to expect at each interactive prompt
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 (Phase 3 can execute in parallel with Phases 1-2)
 
 | Phase | Plans Complete | Status | Completed |
@@ -139,4 +179,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 4. CSDN Image Upload | 2/2 | Complete    | 2026-04-19 |
 | 5. CSDN Publishing | 2/2 | Complete    | 2026-04-19 |
 | 6. CLI and Orchestration | 2/2 | Complete    | 2026-04-19 |
-| 7. Claude Code Skill | 1/2 | In Progress|  |
+| 7. Claude Code Skill | 1/2 | In Progress | - |
+| 8. Selector Stability and Error Clarity | 0/? | Not started | - |
+| 9. Publish Metadata Completeness | 0/? | Not started | - |
+| 10. User Documentation | 0/? | Not started | - |

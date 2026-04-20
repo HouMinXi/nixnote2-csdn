@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: CSDN 发布质量提升
-status: defining
+status: roadmap_ready
 stopped_at: —
 last_updated: "2026-04-20T12:00:00.000Z"
 last_activity: 2026-04-20
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -18,29 +18,37 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-04-18)
+See: .planning/PROJECT.md (updated 2026-04-20)
 
 **Core value:** One command turns a NixNote2 note into a published blog post with all images intact on the platform's CDN
-**Current focus:** Phase 07 — claude-code-skill
+**Current focus:** v1.1 roadmap defined — Phase 8 is next
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: Not started (roadmap defined, awaiting Phase 8 planning)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-04-20 — Milestone v1.1 started
+Status: Roadmap ready
+Last activity: 2026-04-20 — v1.1 roadmap created (Phases 8-10)
 
-Progress: [████████████████████] 11/11 plans (100%)
+Progress (v1.1): [                    ] 0/3 phases complete
+
+## Milestone v1.1 Phase Summary
+
+| Phase | Name | Requirements | Status |
+|-------|------|--------------|--------|
+| 8 | Selector Stability and Error Clarity | STAB-01, STAB-02 | Not started |
+| 9 | Publish Metadata Completeness | META-01, META-02 | Not started |
+| 10 | User Documentation | DOC-01, DOC-02, DOC-03 | Not started |
 
 ## Performance Metrics
 
-**Velocity:**
+**Velocity (v1.0 history):**
 
 - Total plans completed: 14
 - Average duration: --
 - Total execution time: 0 hours
 
-**By Phase:**
+**By Phase (v1.0):**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
@@ -116,6 +124,9 @@ Recent decisions affecting current work:
 - [Phase 06-cli-and-orchestration]: PublishResult.failed_images: list[str] — signaling contract for partial upload failures between csdn_publisher.py and cli.py (D-04d)
 - [Phase 06-cli-and-orchestration]: pyproject.toml [project.dependencies] for click/rich (not optional-dependencies) — core runtime deps installed by default (D-05c, Pitfall 5)
 - [Phase 07-claude-code-skill]: nixnote2-pub script: Plan B (manual stub ~/.local/bin) used after Plan A (pip install -e .) failed due to pyproject.toml dependency array error
+- [v1.1 Roadmap]: Phase 8 before Phase 9 — selector stability must be solid before adding more metadata panel interactions (dynamic categories touch same DOM region)
+- [v1.1 Roadmap]: META-01 and META-02 combined in Phase 9 — both are metadata panel fields added during publish, same DOM region, natural grouping
+- [v1.1 Roadmap]: Phase 10 (docs) last — documents the final v1.1 feature set, not intermediate state
 
 ### Pending Todos
 
@@ -123,8 +134,8 @@ None yet.
 
 ### Blockers/Concerns
 
-- CSDN inline image upload selectors need live DOM inspection during Phase 4 planning
-- Juejin/Zhihu editor DOM research needed before Phases 6-7 planning (LOW confidence from research)
+- Phase 8 requires live DOM inspection of CSDN publish metadata panel to identify which selectors are stale
+- Phase 9 (META-01) requires DOM inspection of CSDN specialist column panel before coding
 
 ## Deferred Items
 
@@ -136,6 +147,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-19T16:58:14.332Z
-Stopped at: Completed 07-claude-code-skill-01-PLAN.md
+Last session: 2026-04-20T12:00:00.000Z
+Stopped at: v1.1 roadmap created
 Resume file: None

@@ -126,12 +126,21 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROBU-01 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-02 | Phase 3: Selenium Infrastructure | Complete |
 | ROBU-03 | Phase 1: Note Extraction | Complete |
+| STAB-01 | Phase 8: Selector Stability and Error Clarity | Pending |
+| STAB-02 | Phase 8: Selector Stability and Error Clarity | Pending |
+| META-01 | Phase 9: Publish Metadata Completeness | Pending |
+| META-02 | Phase 9: Publish Metadata Completeness | Pending |
+| DOC-01 | Phase 10: User Documentation | Pending |
+| DOC-02 | Phase 10: User Documentation | Pending |
+| DOC-03 | Phase 10: User Documentation | Pending |
 
 **Coverage:**
 - v1.0 requirements: 18 total (PUBL-02, PUBL-03 deferred to v2)
-- Mapped to phases: 18
+- v1.0 mapped to phases: 18
+- v1.1 requirements: 7 total
+- v1.1 mapped to phases: 7
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-04-17*
-*Last updated: 2026-04-17 after roadmap creation*
+*Last updated: 2026-04-20 after v1.1 roadmap creation*
