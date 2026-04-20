@@ -47,7 +47,7 @@ OUTPUT_DIR = Path("/tmp/nixnote2-publish")
 #   does not require visibility (content_area, title_input)
 _CSDN_SKIP_KEYS: frozenset[str] = frozenset({
     "site",                           # URL string, not XPath
-    "categories",                     # list value, not XPath
+    "categories",                     # list value, not XPath (deprecated in Phase 9)
     "visibility",                     # visibility value string
     "summary",                        # summary text string
     "login_indicator",                # login-page XPath; not present in editor DOM
@@ -63,6 +63,14 @@ _CSDN_SKIP_KEYS: frozenset[str] = frozenset({
                                       # visibility constraints)
     "title_input",                    # editor-load sentinel; already validated by WebDriverWait
                                       # during editor setup step — testing again is redundant
+    # Phase 9 additions
+    "article_type",                   # string value (原创/转载/翻译), not XPath
+    "notebook_article_type",          # dict value (per-notebook override map), not XPath
+    "article_type_label_tmpl",        # template: {type} placeholder — tested inline in STATE 2
+                                      # with formatted value "原创" (avoids raw template XPath error)
+    "new_category_input",             # ephemeral: only appears after 新建分类专栏 click,
+                                      # disappears on blur — testing creates unwanted column (A5)
+    "category_checkbox_all",          # enumeration key: no fixed element to verify presence
 })
 
 
@@ -254,6 +262,20 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
                     if key in csdn_cfg and isinstance(csdn_cfg[key], str):
                         _check_selector(driver, key, csdn_cfg[key])
 
+                # Phase 9: article_type_label_tmpl — tested with formatted value "原创"
+                # The raw template cannot be tested (XPath error with literal {type}).
+                # We test the concrete XPath for the default article type instead.
+                if "article_type_label_tmpl" in csdn_cfg and isinstance(
+                    csdn_cfg["article_type_label_tmpl"], str
+                ):
+                    try:
+                        formatted_xpath = csdn_cfg["article_type_label_tmpl"].format(type="原创")
+                        _check_selector(driver, "article_type_label_tmpl [原创]", formatted_xpath)
+                    except (KeyError, ValueError):
+                        # Template substitution failed — mark as FAIL and continue
+                        results.append(("article_type_label_tmpl [原创]", csdn_cfg.get("article_type_label_tmpl", ""), False))
+                        all_passed = False
+
                 # -------------------------------------------------------------------
                 # STATE 3 — TAGS DIALOG: click add_tag_btn to expose tag selectors
                 # -------------------------------------------------------------------
@@ -443,8 +465,12 @@ def _publish_with_login_retry(
     Returns:
         PublishResult with draft_url and any failed_images.
     """
+    # Phase 9: pass interactive flag so _set_categories() knows whether to prompt.
+    # sys.stdin.isatty() is False when called from Claude Code skill (no TTY).
+    is_interactive = sys.stdin.isatty()
     try:
-        return publish_to_csdn(lid, driver, config, db_path, output_dir)
+        return publish_to_csdn(lid, driver, config, db_path, output_dir,
+                               interactive=is_interactive)
     except NotLoggedInError:
         _err.print("CSDN 会话已过期，正在导航到登录页面...")
         driver.get("https://csdn.net/login")
@@ -455,7 +481,8 @@ def _publish_with_login_retry(
         except KeyboardInterrupt:
             raise NotLoggedInError("csdn")  # user cancelled login — abort, do not retry
         # Retry once after login
-        return publish_to_csdn(lid, driver, config, db_path, output_dir)
+        return publish_to_csdn(lid, driver, config, db_path, output_dir,
+                               interactive=is_interactive)
 
 if __name__ == "__main__":
     cli()

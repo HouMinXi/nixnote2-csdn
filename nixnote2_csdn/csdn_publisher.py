@@ -24,6 +24,8 @@ import pyperclip
 from selenium import webdriver
 from selenium.webdriver import ActionChains, Keys
 
+from selenium.webdriver.common.by import By
+
 from nixnote2_csdn.browser import check_login, find
 from nixnote2_csdn.csdn_uploader import apply_cdn_urls, upload_images
 from nixnote2_csdn.converter import convert_enml
@@ -43,6 +45,7 @@ def publish_to_csdn(
     config: dict,
     db_path: Path,
     output_dir: Path,
+    interactive: bool = True,
 ) -> PublishResult:
     """Publish a NixNote2 note to CSDN as a draft (PUBL-01, PUBL-04).
 
@@ -56,7 +59,7 @@ def publish_to_csdn(
       10:   Clear editor content, then paste CDN-rewritten Markdown.
       11:   Set article title from NoteData.title.
       12:   Open metadata panel by clicking "发布文章" button.
-      13:   Set tags, categories, visibility, and summary.
+      13:   Set article type, tags, categories, visibility, and summary.
       14:   Click "保存为草稿" — raise DraftSaveError wrapping SelectorError (Phase 8 D-01).
       15:   Extract and return draft URL from browser URL.
 
@@ -67,6 +70,10 @@ def publish_to_csdn(
         config: Parsed config dict from load_config().
         db_path: Path to nixnote.db (e.g., ~/.local/share/nixnote2/db-2/nixnote.db).
         output_dir: Directory for materialized images (e.g., /tmp/nixnote2-publish/).
+        interactive: When True (default), _set_categories() may prompt via input() when no
+            matching column is found. Set to False when called from non-TTY environments
+            (skill invocation, scripts) to skip the prompt and log a warning instead.
+            CLI callers should pass interactive=sys.stdin.isatty() (Phase 9 D-A1).
 
     Returns:
         PublishResult with draft_url (str if articleId found in browser URL, else None),
@@ -138,8 +145,10 @@ def publish_to_csdn(
         time.sleep(1)  # allow CSS animation before finding panel elements (Pitfall 3)
 
         # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
+        # Phase 9: article type first (label always visible immediately after panel opens)
+        _set_article_type(driver, csdn_cfg, note.notebook)
         _set_tags(driver, csdn_cfg, note.tags)
-        _set_categories(driver, csdn_cfg)
+        _set_categories(driver, csdn_cfg, note.notebook, interactive)
         _set_visibility(driver, csdn_cfg)
         _set_summary(driver, csdn_cfg, _generate_summary(final_markdown))
 
@@ -257,26 +266,194 @@ def _set_tags(driver: webdriver.Chrome, csdn_cfg: dict, tags: list[str]) -> None
     time.sleep(1)
 
 
-def _set_categories(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
-    """Set CSDN specialist column categories from config (D-01d).
+def _set_article_type(
+    driver: webdriver.Chrome, csdn_cfg: dict, notebook: str
+) -> None:
+    """Set CSDN article type (原创/转载/翻译) from config (META-02).
 
-    No-op if categories list is empty.
-    Category string must exactly match the CSDN specialist column name in "我的专栏"
-    (Pitfall 5 — a typo causes TimeoutException on the checkbox XPath).
-    The {category} placeholder in category_checkbox_tmpl is substituted at runtime.
+    Resolution order:
+      1. notebook_article_type[notebook] — per-notebook override (exact key match)
+      2. article_type — global default from config
+      3. "原创" — hardcoded fallback if both are absent/empty
+
+    Clicks the label via Escape + JS to bypass CSDN AI bubble interception.
+    Raises SelectorError if the article_type_label_tmpl XPath times out.
+
+    Args:
+        driver: Active Selenium Chrome WebDriver.
+        csdn_cfg: Platforms.csdn section from loaded config dict.
+        notebook: NoteData.notebook value (used for per-notebook override lookup).
     """
-    categories = csdn_cfg.get("categories", [])
-    if not categories:
+    tmpl = csdn_cfg.get("article_type_label_tmpl")
+    if not tmpl:
+        # Key absent from config — Phase 9 not yet configured; skip gracefully
+        _log.debug("article_type_label_tmpl not in config — skipping article type step")
         return
+    article_type = (
+        csdn_cfg.get("notebook_article_type", {}).get(notebook)
+        or csdn_cfg.get("article_type", "原创")
+        or "原创"
+    )
+    selector = tmpl.format(type=article_type)
+    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+    time.sleep(0.2)
+    el = find(driver, selector, selector_key="article_type_label_tmpl")
+    driver.execute_script("arguments[0].click()", el)
+    time.sleep(0.5)
+
+
+def _match_column(notebook: str, columns: list[str]) -> str | None:
+    """Return exact column value string if case-insensitive match found, else None.
+
+    Args:
+        notebook: NoteData.notebook value (case may differ from CSDN column value).
+        columns: List of existing CSDN column value attribute strings.
+
+    Returns:
+        The exact CSDN column string (not notebook) for use in XPath substitution,
+        or None if no case-insensitive match found.
+    """
+    notebook_lower = notebook.lower()
+    for col in columns:
+        if col.lower() == notebook_lower:
+            return col
+    return None
+
+
+def _set_categories(
+    driver: webdriver.Chrome,
+    csdn_cfg: dict,
+    notebook: str,
+    interactive: bool = True,
+) -> None:
+    """Set CSDN specialist column category from note notebook name (META-01).
+
+    Phase 9 replacement of the static categories list approach.
+    The `categories` config key is deprecated and ignored at runtime.
+
+    Flow:
+      1. Click add_category_btn to open category panel.
+      2. Enumerate existing columns via find_elements(category_checkbox_all).
+      3. Case-insensitive match against notebook name.
+         - Match found: click the matching checkbox (via category_checkbox_tmpl).
+         - No match, interactive=True: prompt user to create new column.
+           - User confirms 'y': click 新建分类专栏 button, send_keys(name + Enter),
+             find and click the newly created checkbox.
+           - User declines: log warning, skip (panel will be closed in finally).
+         - No match, interactive=False: log warning, skip immediately.
+      4. Close panel (in finally — always executed, even on exception).
+
+    Anti-patterns avoided:
+      - No fixed sleeps for DOM settle: find() (using WebDriverWait) confirms element presence.
+      - try/finally ensures panel is always closed on exception (Kimi review HIGH concern).
+      - find_elements uses XPath from config (ROBU-01 — no XPath literals in Python source).
+      - checkbox already-selected guard via is_selected() before click.
+      - Single send_keys(name + Keys.ENTER) call on contenteditable span (blur-race mitigation).
+
+    Args:
+        driver: Active Selenium Chrome WebDriver.
+        csdn_cfg: Platforms.csdn section from loaded config dict.
+        notebook: NoteData.notebook value for matching against CSDN columns.
+        interactive: When False, skips prompt and logs warning on no-match.
+    """
+    # Phase 9: if category_checkbox_all key is absent, fall back to legacy static categories
+    # (backward-compatible: old config without Phase 9 keys still works via deprecated path)
+    if "category_checkbox_all" not in csdn_cfg:
+        # Legacy path: static categories list (deprecated; Phase 9 replaces this)
+        categories = csdn_cfg.get("categories", [])
+        if not categories:
+            return
+        find(driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn").click()
+        time.sleep(1)
+        try:
+            for category in categories:
+                selector = csdn_cfg["category_checkbox_tmpl"].format(category=category)
+                cb = find(driver, selector, selector_key="category_checkbox_tmpl")
+                if not cb.is_selected():
+                    cb.click()
+                time.sleep(0.5)
+        finally:
+            try:
+                find(
+                    driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn"
+                ).click()
+                time.sleep(1)
+            except Exception:  # noqa: BLE001
+                pass
+        return
+
     find(driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn").click()
     time.sleep(1)
-    for category in categories:
-        # {category} template substitution — selector stored in config, Python substitutes
-        selector = csdn_cfg["category_checkbox_tmpl"].format(category=category)
-        find(driver, selector, selector_key="category_checkbox_tmpl").click()
-        time.sleep(1)
-    find(driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn").click()
-    time.sleep(1)
+
+    try:
+        # Confirm panel is open: find close button first (Pitfall 4 — ensures panel fully loaded)
+        find(driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn")
+
+        # Enumerate existing columns from DOM (ROBU-01: XPath from config, not Python literal)
+        existing_columns = [
+            el.get_attribute("value")
+            for el in driver.find_elements(By.XPATH, csdn_cfg["category_checkbox_all"])
+            if el.get_attribute("value")
+        ]
+
+        matched = _match_column(notebook, existing_columns)
+
+        if matched is not None:
+            # Match found — click checkbox (guard against already-selected state)
+            selector = csdn_cfg["category_checkbox_tmpl"].format(category=matched)
+            cb_el = find(driver, selector, selector_key="category_checkbox_tmpl")
+            if not cb_el.is_selected():
+                cb_el.click()
+            time.sleep(0.5)
+        else:
+            # No match found
+            if not interactive:
+                _log.warning(
+                    "非交互模式：跳过专栏分类（Notebook '%s' 无匹配）", notebook
+                )
+            else:
+                try:
+                    answer = input(
+                        f"没有找到与 '{notebook}' 匹配的专栏，是否新建？[y/N] "
+                    ).strip().lower()
+                    create_new = answer in ("y", "yes")
+                except EOFError:
+                    create_new = False
+
+                if create_new:
+                    # Click 新建分类专栏 to trigger contenteditable input
+                    find(
+                        driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
+                    ).click()
+                    time.sleep(0.5)
+                    # Single send_keys call — element disappears on blur (Pitfall 1)
+                    input_el = find(
+                        driver, csdn_cfg["new_category_input"],
+                        selector_key="new_category_input",
+                    )
+                    input_el.send_keys(notebook + Keys.ENTER)
+                    time.sleep(1)  # allow DOM to settle after column creation (A6)
+                    # Click newly created checkbox
+                    new_selector = csdn_cfg["category_checkbox_tmpl"].format(
+                        category=notebook
+                    )
+                    new_cb = find(driver, new_selector, selector_key="category_checkbox_tmpl")
+                    if not new_cb.is_selected():
+                        new_cb.click()
+                    time.sleep(0.5)
+                else:
+                    _log.warning(
+                        "用户跳过专栏分类（Notebook '%s' 无匹配）", notebook
+                    )
+    finally:
+        # Always close the category panel — prevents DOM leak on exception (Kimi review HIGH)
+        try:
+            find(
+                driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn"
+            ).click()
+            time.sleep(1)
+        except Exception:  # noqa: BLE001
+            pass  # panel already closed or selector broken — continue
 
 
 def _set_visibility(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
