@@ -44,6 +44,30 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **ROBU-02**: Expired login session is detected and user is prompted to re-login manually
 - [x] **ROBU-03**: NixNote2 SQLite is opened in read-only mode to avoid locking conflicts with running NixNote2
 
+## v1.1 Requirements
+
+Requirements for publish quality and documentation milestone.
+
+### CSDN 元数据（META）
+
+- [ ] **META-01**: 发布时根据笔记所属 Notebook 名称自动匹配或新建 CSDN 专栏分类（不再写死 config.yaml）
+- [ ] **META-02**: 发布时可设置文章类型（原创/转载/翻译），默认原创，支持 config.yaml 配置
+
+### 发布稳定性（STAB）
+
+- [ ] **STAB-01**: 排查并修复发布元数据面板 Selenium 选择器过期导致流程卡住的问题
+- [ ] **STAB-02**: 发布失败时报错信息明确指向具体失败步骤（哪个字段/选择器失败）
+
+### 文档（DOC）
+
+- [ ] **DOC-01**: README.md 包含安装步骤与前置条件（Chrome debug 模式、ChromeDriver）
+- [ ] **DOC-02**: README.md 包含 config.yaml 完整字段说明（visibility 可选值、categories 用法等）
+- [ ] **DOC-03**: README.md 包含 `/nixnote2-export` skill 使用方法与发布流程说明
+
+> **v1.1 fixes (already shipped, not in roadmap):**
+> - ✓ CENH-01 (promoted from v2): Auto-generate article summary from Markdown content — merged 2026-04-20
+> - ✓ visibility config default changed to "全部可见" — 2026-04-20
+
 ## v2 Requirements
 
 Deferred to future release. Tracked but not in current roadmap.
@@ -55,7 +79,7 @@ Deferred to future release. Tracked but not in current roadmap.
 
 ### Content Enhancement
 
-- **CENH-01**: Auto-generate article summary/description from content
+- ~~**CENH-01**~~: Auto-generate article summary/description from content — *promoted to v1.1, shipped 2026-04-20*
 - **CENH-02**: Auto-suggest tags based on content analysis
 
 ### Monitoring
