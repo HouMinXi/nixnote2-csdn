@@ -451,3 +451,6 @@ def _publish_with_login_retry(
             raise NotLoggedInError("csdn")  # user cancelled login — abort, do not retry
         # Retry once after login
         return publish_to_csdn(lid, driver, config, db_path, output_dir)
+
+if __name__ == "__main__":
+    cli()
