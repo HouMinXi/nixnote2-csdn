@@ -14,6 +14,8 @@ from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.wait import WebDriverWait
 
+from nixnote2_csdn.models import SelectorError
+
 _log = logging.getLogger(__name__)
 
 
@@ -202,7 +204,12 @@ def check_login(driver: webdriver.Chrome, platform: str, config: dict) -> bool:
         return False
 
 
-def find(driver: webdriver.Chrome, selector: str, timeout: int = 10) -> WebElement:
+def find(
+    driver: webdriver.Chrome,
+    selector: str,
+    timeout: int = 10,
+    selector_key: str = "",
+) -> WebElement:
     """Find an element by XPath with explicit wait.
 
     Callers pass the XPath selector from the config dict — never write XPath
@@ -219,13 +226,23 @@ def find(driver: webdriver.Chrome, selector: str, timeout: int = 10) -> WebEleme
         driver: Active Selenium Chrome WebDriver.
         selector: XPath selector string from config dict.
         timeout: Maximum wait time in seconds (default 10).
+        selector_key: config.yaml key name for this selector (e.g. 'title_input').
+            Used in SelectorError messages so callers see which config.yaml field
+            needs updating. Defaults to "" for backward compatibility with existing
+            callers that do not pass a key.
 
     Returns:
         WebElement once found in DOM (not necessarily interactable).
 
     Raises:
-        selenium.common.exceptions.TimeoutException: Element not found within timeout.
+        SelectorError: Element not found within timeout. Wraps the original
+            TimeoutException via exception chaining (from exc). selector_key
+            identifies the config.yaml key for actionable error messages.
+            Empty string if caller does not provide a key (backward compatible).
     """
-    return WebDriverWait(driver, timeout).until(
-        EC.presence_of_element_located((By.XPATH, selector))
-    )
+    try:
+        return WebDriverWait(driver, timeout).until(
+            EC.presence_of_element_located((By.XPATH, selector))
+        )
+    except TimeoutException as exc:
+        raise SelectorError(selector_key, selector) from exc

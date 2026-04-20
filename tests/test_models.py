@@ -9,6 +9,7 @@ from nixnote2_csdn.models import (
     NoteNotFoundError,
     NotebookInfo,
     SearchResult,
+    SelectorError,
 )
 
 
@@ -158,3 +159,29 @@ def test_browser_config_has_five_fields():
     """BrowserConfig has exactly five fields: mode, debugger_address, service_location, stealth_js_path, chrome_profile_dir (Phase 6 D-03b)."""
     fields = set(BrowserConfig.__dataclass_fields__.keys())
     assert fields == {"mode", "debugger_address", "service_location", "stealth_js_path", "chrome_profile_dir"}
+
+
+# ---------------------------------------------------------------------------
+# SelectorError tests (STAB-01, STAB-02)
+# ---------------------------------------------------------------------------
+
+
+def test_selector_error_stores_key_and_value():
+    """SelectorError stores selector_key and selector_value as attributes (STAB-01)."""
+    err = SelectorError("title_input", "//input[@placeholder='foo']")
+    assert err.selector_key == "title_input"
+    assert err.selector_value == "//input[@placeholder='foo']"
+
+
+def test_selector_error_message_contains_key_and_config_path():
+    """SelectorError message contains key name and config.yaml path (STAB-02)."""
+    err = SelectorError("summary_input", "//div//textarea")
+    msg = str(err)
+    assert "summary_input" in msg
+    assert "config.yaml" in msg
+    assert "platforms.csdn.summary_input" in msg
+
+
+def test_selector_error_is_exception():
+    """SelectorError is a direct subclass of Exception."""
+    assert issubclass(SelectorError, Exception)

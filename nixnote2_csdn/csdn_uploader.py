@@ -25,7 +25,7 @@ from selenium.webdriver import ActionChains, Keys
 from selenium.webdriver.support.wait import WebDriverWait
 
 from nixnote2_csdn.browser import find
-from nixnote2_csdn.models import ImageStub, UploadResult
+from nixnote2_csdn.models import ImageStub, SelectorError, UploadResult
 
 # ---------------------------------------------------------------------------
 # Module-level constants (private)
@@ -81,7 +81,10 @@ def _new_cdn_url_predicate(content_area_selector: str, before_urls: set):
             current_urls = set(_CDN_URL_RE.findall(content))
             new_urls = current_urls - before_urls
             return new_urls.pop() if new_urls else False
-        except (TimeoutException, StaleElementReferenceException):
+        except (SelectorError, StaleElementReferenceException):
+            # Phase 8 D-01: find() now raises SelectorError (not TimeoutException) on timeout.
+            # Catch SelectorError so WebDriverWait can continue polling rather than crashing.
+            # Semantics identical to the previous TimeoutException catch.
             return False
     return _check
 
@@ -110,7 +113,11 @@ def _upload_one(
                    the predicate detects the NEW URL introduced by this upload.
 
     Raises:
-        TimeoutException: find() or WebDriverWait timed out (retryable).
+        SelectorError: find() selector timed out (retryable via caller's retry loop).
+        TimeoutException: WebDriverWait for CDN URL timed out (retryable).
+            Note: find() wraps its TimeoutException to SelectorError (Phase 8 D-01).
+            The TimeoutException here comes from WebDriverWait.until(_new_cdn_url_predicate),
+            not from find(). Caller catches it in the TimeoutException block above.
         StaleElementReferenceException: DOM re-rendered mid-upload (retryable).
         ElementNotInteractableException: file input not accepting send_keys() (retryable).
         FileNotFoundError, OSError, InvalidArgumentException: permanent failures —
@@ -124,14 +131,14 @@ def _upload_one(
     # close automatically (UAT finding 2026-04-19). JS click bypasses any remaining overlay.
     ActionChains(driver).send_keys(Keys.ESCAPE).perform()
     time.sleep(0.3)
-    btn = find(driver, csdn_cfg["image_upload_button"])
+    btn = find(driver, csdn_cfg["image_upload_button"], selector_key="image_upload_button")
     driver.execute_script("arguments[0].click()", btn)
 
     # Step 2: Find the file input (appears after dialog opens) and send the file path.
     # find() uses WebDriverWait (10s default) so it naturally waits for the dialog DOM.
     # str(local_path.resolve()) converts Path to absolute string (Selenium requirement).
     # FileNotFoundError / OSError / InvalidArgumentException propagate to caller.
-    file_input = find(driver, csdn_cfg["image_upload_input"])
+    file_input = find(driver, csdn_cfg["image_upload_input"], selector_key="image_upload_input")
     file_input.send_keys(str(local_path.resolve()))
 
     # Step 3: Wait for a CDN URL not already in seen_cdns to appear in editor content.
@@ -171,8 +178,10 @@ def upload_images(
     Progress is reported via INFO-level log messages. Caller must configure
     logging at INFO level to see progress output.
 
-    Retry policy: up to _MAX_RETRIES attempts for TimeoutException,
+    Retry policy: up to _MAX_RETRIES attempts for TimeoutException (WebDriverWait CDN wait),
     StaleElementReferenceException, and ElementNotInteractableException.
+    SelectorError (from find() selector timeout — Phase 8 D-01): permanent failure, not retried
+    — retrying the same stale XPath would fail again.
     FileNotFoundError, OSError, and InvalidArgumentException are permanent
     failures — stub is added to failed immediately without retrying.
 
@@ -253,6 +262,15 @@ def upload_images(
                     break  # explicit: exit retry loop without cdn_url
                 else:
                     time.sleep(_RETRY_WAIT_S)
+            except SelectorError as exc:
+                # Phase 8 D-01: SelectorError from find() means config.yaml XPath is stale.
+                # This is a permanent failure (retrying with the same XPath will not help).
+                _log.warning(
+                    "Image upload selector error (not retrying): %s (%s)",
+                    stub.md_ref, exc,
+                )
+                failed.append(stub)
+                break
             except _TRANSIENT as exc:
                 # StaleElementReferenceException or ElementNotInteractableException.
                 if attempt == _MAX_RETRIES:

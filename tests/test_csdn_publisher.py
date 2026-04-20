@@ -18,6 +18,7 @@ from nixnote2_csdn.models import (
     MarkdownResult,
     NoteData,
     NotLoggedInError,
+    SelectorError,
     UploadResult,
 )
 
@@ -467,12 +468,15 @@ def test_publish_returns_none_when_url_extraction_fails(driver, tmp_path, sample
 # ---------------------------------------------------------------------------
 
 def test_publish_draft_save_timeout_raises_draft_save_error(driver, tmp_path, sample_note, sample_markdown_result):
-    """TimeoutException on save_as_draft_btn → DraftSaveError raised (never falls through to publish)."""
+    """SelectorError on save_as_draft_btn → DraftSaveError raised (never falls through to publish).
+
+    Updated for Phase 8: find() now raises SelectorError instead of TimeoutException (STAB-01).
+    """
     draft_btn_selector = MINIMAL_CONFIG["platforms"]["csdn"]["save_as_draft_btn"]
 
-    def find_side_effect(drv, selector, timeout=10):
+    def find_side_effect(drv, selector, timeout=10, selector_key=""):
         if selector == draft_btn_selector:
-            raise TimeoutException("save_as_draft_btn timed out")
+            raise SelectorError("save_as_draft_btn", selector)
         return MagicMock()
 
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
@@ -489,6 +493,36 @@ def test_publish_draft_save_timeout_raises_draft_save_error(driver, tmp_path, sa
          patch("nixnote2_csdn.csdn_publisher.time.sleep"):
         with pytest.raises(DraftSaveError):
             publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+
+def test_draft_save_error_contains_selector_message(driver, tmp_path, sample_note, sample_markdown_result):
+    """DraftSaveError message includes the SelectorError text (config.yaml pointer visible) (STAB-02)."""
+    draft_btn_selector = MINIMAL_CONFIG["platforms"]["csdn"]["save_as_draft_btn"]
+
+    def find_side_effect(drv, selector, timeout=10, selector_key=""):
+        if selector == draft_btn_selector:
+            raise SelectorError("save_as_draft_btn", selector)
+        return MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
+         patch("nixnote2_csdn.csdn_publisher.find", side_effect=find_side_effect), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        with pytest.raises(DraftSaveError) as exc_info:
+            publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+    # DraftSaveError message must include the SelectorError text so CLI user
+    # sees the config.yaml pointer even for draft-save failures (STAB-02).
+    draft_err_msg = str(exc_info.value)
+    assert "save_as_draft_btn" in draft_err_msg
+    assert "config.yaml" in draft_err_msg
 
 
 class TestGenerateSummary:

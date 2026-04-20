@@ -121,6 +121,24 @@ class NotLoggedInError(Exception):
         )
 
 
+class SelectorError(Exception):
+    """Raised when an XPath selector times out in find().
+
+    Provides selector_key (config.yaml key name) and selector_value (the XPath string)
+    so callers can immediately identify which config.yaml entry needs updating.
+
+    Never inherits from DraftSaveError or TimeoutException — each has distinct semantics.
+    """
+
+    def __init__(self, selector_key: str, selector_value: str):
+        self.selector_key = selector_key
+        self.selector_value = selector_value
+        super().__init__(
+            f"Selector timed out: {selector_key}={selector_value}\n"
+            f"Check config.yaml [platforms.csdn.{selector_key}] against live CSDN DOM."
+        )
+
+
 class DraftSaveError(Exception):
     """Raised when the CSDN '存为草稿' button cannot be found or clicked.
 
