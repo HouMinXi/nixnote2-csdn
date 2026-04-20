@@ -22,7 +22,7 @@ from nixnote2_csdn.config import load_config, resolve_db_path
 from nixnote2_csdn.csdn_publisher import publish_to_csdn
 from nixnote2_csdn.db import open_nixnote_db
 from nixnote2_csdn.extractor import list_notes_by_notebook, search_notes
-from nixnote2_csdn.models import DraftSaveError, NotLoggedInError, PublishResult
+from nixnote2_csdn.models import DraftSaveError, NotLoggedInError, PublishResult, SelectorError
 
 _log = logging.getLogger(__name__)
 _out = Console()
@@ -151,6 +151,15 @@ def cmd_publish(
         if ctx.obj["VERBOSE"]:
             traceback.print_exc()
         _err.print("CSDN 登录验证失败，请手动重新登录后重试。")
+        sys.exit(1)
+    except SelectorError as exc:
+        if ctx.obj["VERBOSE"]:
+            traceback.print_exc()
+        _err.print(
+            f"选择器失败: {exc.selector_key}\n"
+            f"请更新 config.yaml [platforms.csdn.{exc.selector_key}]\n"
+            f"实际 XPath: {exc.selector_value}"
+        )
         sys.exit(1)
     except DraftSaveError:
         if ctx.obj["VERBOSE"]:

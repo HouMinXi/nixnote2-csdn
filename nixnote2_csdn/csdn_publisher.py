@@ -21,14 +21,13 @@ from urllib.parse import parse_qs, urlparse
 import pyperclip
 from selenium import webdriver
 from selenium.webdriver import ActionChains, Keys
-from selenium.common.exceptions import TimeoutException
 
 from nixnote2_csdn.browser import check_login, find
 from nixnote2_csdn.csdn_uploader import apply_cdn_urls, upload_images
 from nixnote2_csdn.converter import convert_enml
 from nixnote2_csdn.db import open_nixnote_db
 from nixnote2_csdn.extractor import get_note_by_lid
-from nixnote2_csdn.models import DraftSaveError, NotLoggedInError, PublishResult
+from nixnote2_csdn.models import DraftSaveError, NotLoggedInError, PublishResult, SelectorError
 from nixnote2_csdn.resources import materialize_images
 
 _log = logging.getLogger(__name__)
@@ -56,7 +55,7 @@ def publish_to_csdn(
       11:   Set article title from NoteData.title.
       12:   Open metadata panel by clicking "发布文章" button.
       13:   Set tags, categories, visibility, and summary.
-      14:   Click "保存为草稿" — raise DraftSaveError on TimeoutException.
+      14:   Click "保存为草稿" — raise DraftSaveError wrapping SelectorError (Phase 8 D-01).
       15:   Extract and return draft URL from browser URL.
 
     Args:
@@ -106,7 +105,7 @@ def publish_to_csdn(
     driver.get(csdn_cfg["site"])
 
     # D-05a step 7: wait for editor to load — title input confirms editor is ready
-    find(driver, csdn_cfg["title_input"])
+    find(driver, csdn_cfg["title_input"], selector_key="title_input")
 
     # D-05a step 8: upload images to CSDN CDN (Phase 4 — does NOT call driver.get())
     upload_result = upload_images(
@@ -129,7 +128,7 @@ def publish_to_csdn(
     _set_title(driver, csdn_cfg, note.title)
 
     # D-05a step 12: open metadata panel via "发布文章" button
-    find(driver, csdn_cfg["publish_btn"]).click()
+    find(driver, csdn_cfg["publish_btn"], selector_key="publish_btn").click()
     time.sleep(1)  # allow CSS animation before finding panel elements (Pitfall 3)
 
     # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
@@ -178,7 +177,7 @@ def _paste_content(
     # JS click bypasses ElementClickInterceptedException from any remaining overlay.
     ActionChains(driver).send_keys(Keys.ESCAPE).perform()
     time.sleep(0.3)
-    content_el = find(driver, csdn_cfg["content_area"])
+    content_el = find(driver, csdn_cfg["content_area"], selector_key="content_area")
     driver.execute_script("arguments[0].click()", content_el)
 
     # D-06b: select all existing content (upload stubs from step 8), then delete
@@ -207,7 +206,7 @@ def _set_title(driver: webdriver.Chrome, csdn_cfg: dict, title: str) -> None:
     Clears existing title input before sending the note title string.
     All selector lookups go through find() — never driver.find_element() (ROBU-01).
     """
-    title_el = find(driver, csdn_cfg["title_input"])
+    title_el = find(driver, csdn_cfg["title_input"], selector_key="title_input")
     title_el.clear()
     title_el.send_keys(title)
     time.sleep(1)
@@ -222,15 +221,15 @@ def _set_tags(driver: webdriver.Chrome, csdn_cfg: dict, tags: list[str]) -> None
     """
     if not tags:
         return
-    find(driver, csdn_cfg["add_tag_btn"]).click()
+    find(driver, csdn_cfg["add_tag_btn"], selector_key="add_tag_btn").click()
     time.sleep(1)
-    tag_input = find(driver, csdn_cfg["tags_input"])
+    tag_input = find(driver, csdn_cfg["tags_input"], selector_key="tags_input")
     for tag in tags:
         tag_input.send_keys(tag)
         time.sleep(2)  # allow autocomplete dropdown to populate (upstream pattern)
         tag_input.send_keys(Keys.ENTER)
         time.sleep(1)
-    find(driver, csdn_cfg["tags_close_btn"]).click()
+    find(driver, csdn_cfg["tags_close_btn"], selector_key="tags_close_btn").click()
     time.sleep(1)
 
 
@@ -245,14 +244,14 @@ def _set_categories(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
     categories = csdn_cfg.get("categories", [])
     if not categories:
         return
-    find(driver, csdn_cfg["add_category_btn"]).click()
+    find(driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn").click()
     time.sleep(1)
     for category in categories:
         # {category} template substitution — selector stored in config, Python substitutes
         selector = csdn_cfg["category_checkbox_tmpl"].format(category=category)
-        find(driver, selector).click()
+        find(driver, selector, selector_key="category_checkbox_tmpl").click()
         time.sleep(1)
-    find(driver, csdn_cfg["category_close_btn"]).click()
+    find(driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn").click()
     time.sleep(1)
 
 
@@ -269,7 +268,7 @@ def _set_visibility(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
         return
     # {visibility} template substitution — the XPath including parent step is in config
     selector = csdn_cfg["visibility_parent_selector_tmpl"].format(visibility=visibility)
-    find(driver, selector).click()
+    find(driver, selector, selector_key="visibility_parent_selector_tmpl").click()
 
 
 def _generate_summary(markdown: str, max_length: int = 150) -> str:
@@ -297,7 +296,7 @@ def _set_summary(
     summary = summary_text or csdn_cfg.get("summary", "")
     if not summary:
         return
-    summary_el = find(driver, csdn_cfg["summary_input"])
+    summary_el = find(driver, csdn_cfg["summary_input"], selector_key="summary_input")
     summary_el.send_keys(summary)
     time.sleep(1)
 
@@ -309,17 +308,29 @@ def _save_as_draft(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
     Never clicks "确认发布" as a fallback — that would publish the article publicly
     and violate PUBL-04. The exception prevents any accidental public publish.
 
+    find() now converts TimeoutException to SelectorError internally (Phase 8 D-01).
+    _save_as_draft() catches SelectorError and wraps it in DraftSaveError to preserve
+    PUBL-04 semantics — the user-facing exception type remains DraftSaveError for the
+    draft-save step specifically.
+
+    DraftSaveError reason includes str(exc) so the CLI user sees the SelectorError
+    message (with config.yaml pointer) even when catching DraftSaveError (STAB-02).
+
     A 2-second sleep after the click allows CSDN to complete the save and update
     the browser URL before _extract_draft_url() reads driver.current_url.
     """
     try:
-        find(driver, csdn_cfg["save_as_draft_btn"]).click()
-    except TimeoutException as exc:
+        find(
+            driver,
+            csdn_cfg["save_as_draft_btn"],
+            selector_key="save_as_draft_btn",
+        ).click()
+    except SelectorError as exc:
         # D-02b fallback: button not found — raise immediately, never fall through.
-        # Chain the original TimeoutException so callers can inspect the full traceback.
+        # Chain the original SelectorError so callers can inspect the full traceback.
+        # DraftSaveError reason carries str(exc) so CLI user sees config.yaml pointer.
         raise DraftSaveError(
-            "保存为草稿 button not found within timeout. "
-            "Check save_as_draft_btn XPath in config.yaml against live CSDN DOM."
+            f"保存为草稿 failed: {exc}"
         ) from exc
     time.sleep(2)  # allow save to complete before URL extraction
 
