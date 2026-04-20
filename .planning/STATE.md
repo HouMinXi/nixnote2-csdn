@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: CSDN 发布质量提升
-status: roadmap_ready
-stopped_at: —
-last_updated: "2026-04-20T12:00:00.000Z"
+status: discuss_complete
+stopped_at: Phase 8 discuss complete — ready for /gsd-plan-phase 8
+last_updated: "2026-04-20T18:00:00.000Z"
 last_activity: 2026-04-20
 progress:
   total_phases: 3
@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-04-20)
 
 ## Current Position
 
-Phase: Not started (roadmap defined, awaiting Phase 8 planning)
+Phase: Phase 8 discuss complete — awaiting /gsd-plan-phase 8
 Plan: —
-Status: Roadmap ready
-Last activity: 2026-04-20 — v1.1 roadmap created (Phases 8-10)
+Status: Discuss complete
+Last activity: 2026-04-20 — Phase 8 discuss done; summary_input selector fixed in config.yaml
 
 Progress (v1.1): [                    ] 0/3 phases complete
 
