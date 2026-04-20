@@ -315,6 +315,9 @@ def _is_testable_selector(key: str, value) -> bool:
 
 ```python
 # Source: D-02（CONTEXT.md 锁定决策）+ 直接代码检查（VERIFIED）
+# NOTE: 骨架使用函数内部导入（from selenium... inside function body）。
+# 08-02-PLAN.md Task 2 选择模块级导入，以支持 patch('nixnote2_csdn.cli.WebDriverWait')
+# 测试 mock。以 08-02-PLAN.md Task 2 描述为准，不以此骨架为准。
 @cli.command("check-selectors")
 @click.option("--config", "config_path", default=None, help="config.yaml 路径覆盖。")
 @click.pass_context
@@ -573,26 +576,17 @@ NON_SELECTOR_KEYS = {"site", "categories", "visibility", "summary", "login_indic
 
 ## Open Questions
 
-1. **check-selectors 中 `image_upload_input` 的测试性**
+1. **check-selectors 中 `image_upload_input` 的测试性** (RESOLVED)
    - What we know: `image_upload_input` 只在点击 `image_upload_button` 后才出现在 DOM 中（Phase 4 注释确认）
    - What's unclear: check-selectors 会测试 `image_upload_button`（可能在元数据面板关闭状态下不可见）和 `image_upload_input`（需要先点击按钮才出现）
    - Recommendation: 将 `image_upload_button` 和 `image_upload_input` 也加入排除集合，或在 NON_SELECTOR_KEYS 中。这两个选择器仅在图片上传流程中使用，不在元数据面板中。PLAN 应明确哪些键进入排除集合。
-   - **建议的完整排除集合（需 PLAN 确认）：**
-     ```python
-     SKIP_KEYS = {
-         "site", "categories", "visibility", "summary",  # 非选择器配置值
-         "login_indicator",                               # 登录页面选择器，编辑器中不可见
-         "image_upload_button", "image_upload_input",     # 图片上传流程，需先点按钮
-         "category_checkbox_tmpl",                        # 模板键，含 {category} 占位符
-         "visibility_label_tmpl",                         # 模板键，含 {visibility} 占位符
-         "visibility_parent_selector_tmpl",               # 模板键，含 {visibility} 占位符
-     }
-     ```
+   - **Resolution:** `image_upload_button` 和 `image_upload_input` 均已加入 `_CSDN_SKIP_KEYS`（08-02-PLAN.md Task 2）。这两个键需要特殊交互流程（点击按钮后才出现），check-selectors 的静态元数据面板测试无法覆盖，排除是正确做法。
 
-2. **content_area 在元数据面板打开状态下是否可见**
+2. **content_area 在元数据面板打开状态下是否可见** (RESOLVED)
    - What we know: content_area 是 CodeMirror 编辑区域，在元数据面板弹出后通常仍在 DOM 中（但可能被面板覆盖，presence_of_element_located 仍可成功）
    - What's unclear: 元数据面板弹出后，content_area 是否从 DOM 中消失（`presence_of_element_located` 会超时）
    - Recommendation: CONTEXT.md D-03 中所有确认 PASS 的选择器是在编辑器主页面测试的，不是在元数据面板打开状态下。content_area 应从 check-selectors 排除（它不在元数据面板中）或在元数据面板打开前单独测试。此问题是 A1 的延伸，建议排除 content_area、title_input 从元数据面板测试中，仅在编辑器主页面 WebDriverWait 验证。
+   - **Resolution:** `content_area` 和 `title_input` 均已加入 `_CSDN_SKIP_KEYS`（08-02-PLAN.md Task 2）。`content_area` 排除原因：元数据面板打开时 DOM 中的 CodeMirror 区域可能不响应 presence_of_element_located，产生误报 FAIL。`title_input` 排除原因：它是编辑器加载验证哨兵，已在 cmd_check_selectors 的 WebDriverWait 编辑器就绪步骤中验证，再次测试冗余。
 
 ---
 
@@ -718,7 +712,7 @@ NON_SELECTOR_KEYS = {"site", "categories", "visibility", "summary", "login_indic
 - Standard Stack: HIGH — 所有库均已安装并版本确认
 - Architecture: HIGH — 基于直接代码检查，无假设
 - Pitfalls: HIGH — Pitfall 1/3 基于确切代码逻辑分析；Pitfall 2/4/5 基于 config.yaml 直接检查
-- Open Questions: MEDIUM — image_upload_input 和 content_area 的可见性需在元数据面板测试时实际确认
+- Open Questions: RESOLVED — 两个问题均已在 08-02-PLAN.md Task 2 中解决（image_upload_input 和 content_area 均加入 _CSDN_SKIP_KEYS）
 
 **Research date:** 2026-04-20
 **Valid until:** 2026-05-20（选择器本身已于 D-03 验证，30 天内 CSDN DOM 变化风险低）
