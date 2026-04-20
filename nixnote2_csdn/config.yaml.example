@@ -78,7 +78,7 @@ platforms:
     # Phase 9: Article type label template (META-02)
     # {type} is substituted at runtime with article_type value (原创/转载/翻译)
     # Added to _CSDN_SKIP_KEYS; check-selectors tests with formatted value "原创" in STATE 2.
-    article_type_label_tmpl: "//label[contains(@class,'lab-switch') and contains(normalize-space(.),'{type}')]"
+    article_type_label_tmpl: "//div[@class='switch-box']//label[contains(@class,'lab-switch') and contains(text(),'{type}')]"
 
     # Phase 9: All category checkboxes in panel — for enumeration (META-01, ROBU-01)
     # Used with driver.find_elements() to list existing CSDN columns.

@@ -142,15 +142,13 @@ def publish_to_csdn(
         # D-05a step 11: set article title from NoteData.title (D-01b)
         _set_title(driver, csdn_cfg, note.title)
 
-        # D-05a step 11b: set article type — lab-switch labels are on the main editor page,
-        # NOT inside the metadata panel; must be clicked before publish_btn opens the panel.
-        _set_article_type(driver, csdn_cfg, note.notebook)
-
         # D-05a step 12: open metadata panel via "发布文章" button
         find(driver, csdn_cfg["publish_btn"], selector_key="publish_btn").click()
-        time.sleep(1)  # allow CSS animation before finding panel elements (Pitfall 3)
+        time.sleep(2)  # allow modal animation + Vue async render before finding panel elements
 
         # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
+        # Phase 9: article type — lab-switch labels are inside the modal (confirmed DOM 2026-04-21)
+        _set_article_type(driver, csdn_cfg, note.notebook)
         _set_tags(driver, csdn_cfg, note.tags)
         _set_categories(driver, csdn_cfg, note.notebook, interactive)
         _set_visibility(driver, csdn_cfg)
@@ -299,11 +297,11 @@ def _set_article_type(
         or "原创"
     )
     selector = tmpl.format(type=article_type)
-    ActionChains(driver).send_keys(Keys.ESCAPE).perform()
-    time.sleep(0.2)
+    # No Escape needed — lab-switch labels are inside the publish modal where
+    # the AI bubble does not interfere; JS click is sufficient.
     el = find(driver, selector, selector_key="article_type_label_tmpl")
     driver.execute_script("arguments[0].click()", el)
-    time.sleep(0.5)
+    time.sleep(0.3)
 
 
 def _match_column(notebook: str, columns: list[str]) -> str | None:
