@@ -12,6 +12,7 @@ XPath injection has no practical attack surface in a local single-user tool
 """
 
 import logging
+import re
 import sys
 import time
 from pathlib import Path
@@ -135,7 +136,7 @@ def publish_to_csdn(
     _set_tags(driver, csdn_cfg, note.tags)
     _set_categories(driver, csdn_cfg)
     _set_visibility(driver, csdn_cfg)
-    _set_summary(driver, csdn_cfg)
+    _set_summary(driver, csdn_cfg, _generate_summary(final_markdown))
 
     # D-05a step 14: save as draft — NEVER click "确认发布" (PUBL-04)
     _save_as_draft(driver, csdn_cfg)
@@ -271,12 +272,29 @@ def _set_visibility(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
     find(driver, selector).click()
 
 
-def _set_summary(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
-    """Set article summary from config (D-01f).
+def _generate_summary(markdown: str, max_length: int = 150) -> str:
+    """Generate plain-text summary from Markdown content for CSDN metadata.
 
-    No-op if summary is empty.
+    Example: "# Title\\n![img](x.png)\\nSome text." → "Title Some text."
     """
-    summary = csdn_cfg.get("summary", "")
+    text = re.sub(r'!\[.*?\]\(.*?\)', '', markdown)
+    text = re.sub(r'\[([^\]]*)\]\(.*?\)', r'\1', text)
+    text = re.sub(r'```[\s\S]*?```', '', text)
+    text = re.sub(r'`[^`]+`', '', text)
+    text = re.sub(r'`', '', text)
+    text = re.sub(r'[#*_~>|]+', '', text)
+    text = re.sub(r'-{2,}', '', text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    if len(text) > max_length:
+        text = text[:max_length] + '...'
+    return text
+
+
+def _set_summary(
+    driver: webdriver.Chrome, csdn_cfg: dict, summary_text: str = "",
+) -> None:
+    """Set article summary. Uses summary_text if provided, falls back to config."""
+    summary = summary_text or csdn_cfg.get("summary", "")
     if not summary:
         return
     summary_el = find(driver, csdn_cfg["summary_input"])

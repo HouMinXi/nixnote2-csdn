@@ -489,3 +489,44 @@ def test_publish_draft_save_timeout_raises_draft_save_error(driver, tmp_path, sa
          patch("nixnote2_csdn.csdn_publisher.time.sleep"):
         with pytest.raises(DraftSaveError):
             publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+
+class TestGenerateSummary:
+    """Tests for _generate_summary (dynamic article summary)."""
+
+    def test_strips_markdown_images(self):
+        from nixnote2_csdn.csdn_publisher import _generate_summary
+        md = "Before ![alt](images/foo.png) after"
+        assert "![" not in _generate_summary(md)
+        assert "Before" in _generate_summary(md)
+
+    def test_strips_markdown_links_keeps_text(self):
+        from nixnote2_csdn.csdn_publisher import _generate_summary
+        md = "See [docs](https://example.com) for details"
+        result = _generate_summary(md)
+        assert "docs" in result
+        assert "https://" not in result
+
+    def test_strips_code_blocks(self):
+        from nixnote2_csdn.csdn_publisher import _generate_summary
+        md = "Intro\n```python\nprint('hello')\n```\nEnd"
+        result = _generate_summary(md)
+        assert "print" not in result
+        assert "Intro" in result
+
+    def test_truncates_at_max_length(self):
+        from nixnote2_csdn.csdn_publisher import _generate_summary
+        md = "A" * 300
+        result = _generate_summary(md, max_length=100)
+        assert len(result) == 103  # 100 + "..."
+        assert result.endswith("...")
+
+    def test_empty_markdown(self):
+        from nixnote2_csdn.csdn_publisher import _generate_summary
+        assert _generate_summary("") == ""
+
+    def test_chinese_content_preserved(self):
+        from nixnote2_csdn.csdn_publisher import _generate_summary
+        md = "# 标题\n\n这是一篇关于Python网络编程的文章。"
+        result = _generate_summary(md)
+        assert "Python网络编程" in result
