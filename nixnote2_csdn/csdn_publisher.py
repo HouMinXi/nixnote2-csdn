@@ -1,7 +1,9 @@
 """CSDN end-to-end note publishing (PUBL-01, PUBL-04).
 
 This module does NOT implement CLI (Phase 8), does NOT publish to Juejin/Zhihu.
-It does NOT call driver.quit() or driver.close().
+It does NOT call driver.quit().
+It calls driver.close() ONLY on the editor tab it opens, and ONLY when an
+exception aborts the pipeline — the origin tab is restored via switch_to.window().
 It does NOT call driver.get() after opening the editor tab — Phase 5 owns
 all navigation and sub-functions must not navigate independently.
 Always call check_login() BEFORE driver.switch_to.new_window() (Pitfall 4).
@@ -73,7 +75,8 @@ def publish_to_csdn(
 
     Raises:
         NotLoggedInError: Browser session not logged in to CSDN.
-        DraftSaveError: "保存为草稿" button not found or timed out (PUBL-04 safety).
+        SelectorError: Any XPath selector timed out; check config.yaml [platforms.csdn.<key>].
+        DraftSaveError: "保存为草稿" selector timed out; wraps SelectorError (PUBL-04 safety).
         NoteNotFoundError: Note LID does not exist in database.
         EnmlConversionError: ENML conversion failed.
     """
@@ -101,50 +104,71 @@ def publish_to_csdn(
         raise NotLoggedInError("csdn")
 
     # D-05a steps 5-6: open new editor tab, navigate to CSDN editor
+    # Save origin handle so we can restore it if the pipeline aborts mid-way.
+    _origin_handle = driver.current_window_handle
     driver.switch_to.new_window("tab")
-    driver.get(csdn_cfg["site"])
+    try:
+        driver.get(csdn_cfg["site"])
 
-    # D-05a step 7: wait for editor to load — title input confirms editor is ready
-    find(driver, csdn_cfg["title_input"], selector_key="title_input")
+        # D-05a step 7: wait for editor to load — title input confirms editor is ready
+        find(driver, csdn_cfg["title_input"], selector_key="title_input")
 
-    # D-05a step 8: upload images to CSDN CDN (Phase 4 — does NOT call driver.get())
-    upload_result = upload_images(
-        driver, markdown_result.image_stubs, local_paths, config
-    )
-    if upload_result.failed:
-        _log.warning(
-            "%d image(s) failed to upload: %s",
-            len(upload_result.failed),
-            [s.md_ref for s in upload_result.failed],
+        # D-05a step 8: upload images to CSDN CDN (Phase 4 — does NOT call driver.get())
+        upload_result = upload_images(
+            driver, markdown_result.image_stubs, local_paths, config
         )
+        if upload_result.failed:
+            _log.warning(
+                "%d image(s) failed to upload: %s",
+                len(upload_result.failed),
+                [s.md_ref for s in upload_result.failed],
+            )
 
-    # D-05a step 9: rewrite Markdown with CDN URLs
-    final_markdown = apply_cdn_urls(markdown_result.markdown, upload_result)
+        # D-05a step 9: rewrite Markdown with CDN URLs
+        final_markdown = apply_cdn_urls(markdown_result.markdown, upload_result)
 
-    # D-05a step 10: clear editor content, then paste CDN-rewritten Markdown (D-06a/b/c)
-    _paste_content(driver, csdn_cfg, cmd_ctrl, final_markdown)
+        # D-05a step 10: clear editor content, then paste CDN-rewritten Markdown (D-06a/b/c)
+        _paste_content(driver, csdn_cfg, cmd_ctrl, final_markdown)
 
-    # D-05a step 11: set article title from NoteData.title (D-01b)
-    _set_title(driver, csdn_cfg, note.title)
+        # D-05a step 11: set article title from NoteData.title (D-01b)
+        _set_title(driver, csdn_cfg, note.title)
 
-    # D-05a step 12: open metadata panel via "发布文章" button
-    find(driver, csdn_cfg["publish_btn"], selector_key="publish_btn").click()
-    time.sleep(1)  # allow CSS animation before finding panel elements (Pitfall 3)
+        # D-05a step 12: open metadata panel via "发布文章" button
+        find(driver, csdn_cfg["publish_btn"], selector_key="publish_btn").click()
+        time.sleep(1)  # allow CSS animation before finding panel elements (Pitfall 3)
 
-    # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
-    _set_tags(driver, csdn_cfg, note.tags)
-    _set_categories(driver, csdn_cfg)
-    _set_visibility(driver, csdn_cfg)
-    _set_summary(driver, csdn_cfg, _generate_summary(final_markdown))
+        # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
+        _set_tags(driver, csdn_cfg, note.tags)
+        _set_categories(driver, csdn_cfg)
+        _set_visibility(driver, csdn_cfg)
+        _set_summary(driver, csdn_cfg, _generate_summary(final_markdown))
 
-    # D-05a step 14: save as draft — NEVER click "确认发布" (PUBL-04)
-    _save_as_draft(driver, csdn_cfg)
+        # D-05a step 14: save as draft — NEVER click "确认发布" (PUBL-04)
+        _save_as_draft(driver, csdn_cfg)
 
-    # D-05a step 15: extract draft URL and return PublishResult (Phase 6 D-04d contract)
-    draft_url = _extract_draft_url(driver)
-    # Extract filename from md_ref "![alt](images/hash.ext)" → "hash.ext" for user display
-    failed_images = [Path(s.md_ref.split("(", 1)[-1].rstrip(")")).name for s in upload_result.failed]
-    return PublishResult(draft_url=draft_url, title=note.title, failed_images=failed_images)
+        # D-05a step 15: extract draft URL and return PublishResult (Phase 6 D-04d contract)
+        draft_url = _extract_draft_url(driver)
+        # Extract filename from md_ref "![alt](images/hash.ext)" → "hash.ext" for user display
+        failed_images = [Path(s.md_ref.split("(", 1)[-1].rstrip(")")).name for s in upload_result.failed]
+        return PublishResult(draft_url=draft_url, title=note.title, failed_images=failed_images)
+    except Exception:
+        # Pipeline aborted — dismiss any open overlay, close the editor tab we opened,
+        # and switch back to the origin window so the session stays reusable.
+        # driver.quit() is never called (debug session must persist across calls).
+        # Each cleanup step is independent: a failure in one must not skip the rest.
+        try:
+            ActionChains(driver).send_keys(Keys.ESCAPE).perform()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            driver.close()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            driver.switch_to.window(_origin_handle)
+        except Exception:  # noqa: BLE001
+            pass
+        raise
 
 
 # ---------------------------------------------------------------------------

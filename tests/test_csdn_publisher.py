@@ -525,6 +525,61 @@ def test_draft_save_error_contains_selector_message(driver, tmp_path, sample_not
     assert "config.yaml" in draft_err_msg
 
 
+def test_publish_exception_closes_editor_tab(driver, tmp_path, sample_note, sample_markdown_result):
+    """On pipeline failure, driver.close() + switch_to.window(origin) called; exception re-raised."""
+    origin_handle = "origin-window-handle"
+    driver.current_window_handle = origin_handle
+
+    def find_side_effect(drv, selector, timeout=10, selector_key=""):
+        # Fail on the first real editor selector to simulate a mid-pipeline abort
+        if selector == MINIMAL_CONFIG["platforms"]["csdn"]["title_input"]:
+            raise SelectorError("title_input", selector)
+        return MagicMock()
+
+    mock_actions = MagicMock()
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.find", side_effect=find_side_effect), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains", return_value=mock_actions), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        with pytest.raises(SelectorError):
+            publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    # Editor tab must be closed and origin window restored
+    driver.close.assert_called_once()
+    driver.switch_to.window.assert_called_with(origin_handle)
+
+
+def test_publish_exception_restores_origin_even_if_close_raises(driver, tmp_path, sample_note, sample_markdown_result):
+    """switch_to.window(origin) is called even when driver.close() itself raises."""
+    origin_handle = "origin-window-handle"
+    driver.current_window_handle = origin_handle
+    driver.close.side_effect = Exception("tab already gone")
+
+    def find_side_effect(drv, selector, timeout=10, selector_key=""):
+        if selector == MINIMAL_CONFIG["platforms"]["csdn"]["title_input"]:
+            raise SelectorError("title_input", selector)
+        return MagicMock()
+
+    mock_actions = MagicMock()
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.find", side_effect=find_side_effect), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains", return_value=mock_actions), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+        with pytest.raises(SelectorError):
+            publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
+
+    # switch_to.window must still be called even though close() raised
+    driver.switch_to.window.assert_called_with(origin_handle)
+
+
 class TestGenerateSummary:
     """Tests for _generate_summary (dynamic article summary)."""
 
