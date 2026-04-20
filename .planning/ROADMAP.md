@@ -184,6 +184,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 | 5. CSDN Publishing | 2/2 | Complete    | 2026-04-19 |
 | 6. CLI and Orchestration | 2/2 | Complete    | 2026-04-19 |
 | 7. Claude Code Skill | 1/2 | In Progress | - |
-| 8. Selector Stability and Error Clarity | 2/2 | Complete   | 2026-04-20 |
+| 8. Selector Stability and Error Clarity | 2/2 | Complete    | 2026-04-20 |
 | 9. Publish Metadata Completeness | 0/? | Not started | - |
 | 10. User Documentation | 0/? | Not started | - |

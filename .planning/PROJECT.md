@@ -28,12 +28,15 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ Claude Code skill `/nixnote2-export`: compound search (time/notebook/keyword), two-step stack→notebook filter, LID selection, CSDN draft publish — Phase 7
 - ✓ CSDN article summary auto-generated from Markdown content (first 150 chars, stripped of syntax) — v1.1 fix
 - ✓ CSDN visibility default changed to "全部可见" — v1.1 fix
+- ✓ `SelectorError` exception class: any XPath timeout now names the config.yaml key and exact XPath — Phase 8
+- ✓ `nixnote2-pub check-selectors` subcommand: 4-state machine tests editor + metadata panel + tag/category dialogs — Phase 8
+- ✓ publish_to_csdn() cleans up editor tab on failure (Escape + close + switch_to origin) — Phase 8 UAT gap closure
+- ✓ `nixnote2-pub` CLI main guard fixed (was no-op due to missing `__main__` guard) — Phase 8 UAT
 
 ### Active
 
 - [ ] CSDN article type field (原创/转载/翻译) set during publish metadata — v1.1
 - [ ] CSDN specialist column categories selected/created dynamically from note Notebook — v1.1
-- [ ] Selector stability: diagnose and fix publish page stuck issue (metadata panel DOM changes) — v1.1
 - [ ] User-facing README with install steps, config.yaml reference, usage guide — v1.1
 
 ### Out of Scope
@@ -107,4 +110,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-20 — Milestone v1.1 started*
+*Last updated: 2026-04-20 — Phase 8 complete (selector stability + check-selectors)*
