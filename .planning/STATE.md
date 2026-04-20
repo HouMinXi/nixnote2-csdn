@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: CSDN 发布质量提升
-status: executing
-stopped_at: Completed 08-01-PLAN.md (SelectorError implementation)
-last_updated: "2026-04-20T11:43:07.961Z"
+status: verifying
+stopped_at: Completed 08-02-PLAN.md (check-selectors subcommand)
+last_updated: "2026-04-20T11:56:32.251Z"
 last_activity: 2026-04-20
 progress:
   total_phases: 10
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 17
-  completed_plans: 16
-  percent: 94
+  completed_plans: 17
+  percent: 100
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-04-20)
 
 Phase: 08 (selector-stability-and-error-clarity) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-04-20
 
 Progress (v1.1): [                    ] 0/3 phases complete
@@ -78,6 +78,7 @@ Progress (v1.1): [                    ] 0/3 phases complete
 | Phase 07-claude-code-skill P01 | 10m | 2 tasks | 2 files |
 | Phase 07-claude-code-skill P02 | ~3h | 4 tasks | 2 files (+ SKILL.md global) |
 | Phase 08 P01 | 25min | 5 tasks | 10 files |
+| Phase 08-selector-stability-and-error-clarity P02 | 30 | 4 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -130,6 +131,8 @@ Recent decisions affecting current work:
 - [v1.1 Roadmap]: Phase 10 (docs) last — documents the final v1.1 feature set, not intermediate state
 - [Phase 08]: SelectorError inherits Exception directly (not DraftSaveError/TimeoutException) for semantic clarity; selector_key defaults to empty string for backward compatibility
 - [Phase 08]: _save_as_draft() catches SelectorError and re-raises as DraftSaveError(f"保存为草稿 failed: {exc}") to propagate config.yaml pointer while preserving PUBL-04 semantics
+- [Phase 08-selector-stability-and-error-clarity]: State-machine for check-selectors: ensures sub-modal selectors tested after trigger button click (prevents false FAIL)
+- [Phase 08-selector-stability-and-error-clarity]: check_login() gate before driver.get(site): expired sessions show actionable message instead of editor-load timeout
 
 ### Pending Todos
 
@@ -150,6 +153,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-04-20T11:43:07.957Z
-Stopped at: Completed 08-01-PLAN.md (SelectorError implementation)
+Last session: 2026-04-20T11:56:32.247Z
+Stopped at: Completed 08-02-PLAN.md (check-selectors subcommand)
 Resume file: None

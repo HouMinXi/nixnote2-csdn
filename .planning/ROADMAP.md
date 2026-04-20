@@ -21,7 +21,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: CSDN Publishing** - End-to-end CSDN article publishing with draft mode (completed 2026-04-19)
 - [ ] **Phase 6: CLI and Orchestration** - Click-based CLI with subcommands and post-publish URL reporting
 - [ ] **Phase 7: Claude Code Skill** - One-command `/nixnote2-export` workflow for Claude Code
-- [ ] **Phase 8: Selector Stability and Error Clarity** - Diagnose and fix stuck publish selectors; make failure errors point to the exact failing step (v1.1)
+- [x] **Phase 8: Selector Stability and Error Clarity** - Diagnose and fix stuck publish selectors; make failure errors point to the exact failing step (v1.1) (completed 2026-04-20)
 - [ ] **Phase 9: Publish Metadata Completeness** - Add article type field and dynamic category selection from Notebook name (v1.1)
 - [ ] **Phase 10: User Documentation** - README with install guide, config.yaml reference, and skill usage walkthrough (v1.1)
 
@@ -146,7 +146,7 @@ Phases 8-10 deliver publish quality improvements, selector stability fixes, and 
 
 Plans:
 - [x] 08-01-PLAN.md -- Wave 1: SelectorError class in models.py + find() wrapping TimeoutException + 13 call sites in csdn_publisher.py + _save_as_draft() chain + cmd_publish SelectorError handler + unit tests (STAB-01, STAB-02)
-- [ ] 08-02-PLAN.md -- Wave 2: nixnote2-pub check-selectors subcommand + _CSDN_SKIP_KEYS + SELECTOR_TIMEOUT=3s + rich table output + try/finally Escape close + unit tests (STAB-01, STAB-02)
+- [x] 08-02-PLAN.md -- Wave 2: nixnote2-pub check-selectors subcommand + _CSDN_SKIP_KEYS + SELECTOR_TIMEOUT=3s + rich table output + try/finally Escape close + unit tests (STAB-01, STAB-02)
 
 ### Phase 9: Publish Metadata Completeness
 **Goal**: Every CSDN article is published with correct article type and a category that matches the note's Notebook
@@ -184,6 +184,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
 | 5. CSDN Publishing | 2/2 | Complete    | 2026-04-19 |
 | 6. CLI and Orchestration | 2/2 | Complete    | 2026-04-19 |
 | 7. Claude Code Skill | 1/2 | In Progress | - |
-| 8. Selector Stability and Error Clarity | 1/2 | In Progress|  |
+| 8. Selector Stability and Error Clarity | 2/2 | Complete   | 2026-04-20 |
 | 9. Publish Metadata Completeness | 0/? | Not started | - |
 | 10. User Documentation | 0/? | Not started | - |
