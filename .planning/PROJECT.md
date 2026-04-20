@@ -25,9 +25,16 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ End-to-end CSDN draft publish: LID → note → images on CDN → Markdown in editor → 保存为草稿 — Phase 5
 - ✓ Draft mode enforced: "确认发布" never clicked, DraftSaveError raised if save button not found — Phase 5
 - ✓ CLI entry point `nixnote2-pub` with search/list/publish subcommands, rich tables, persistent Chrome profile, partial-failure [y/N] prompt, login retry — Phase 6
+- ✓ Claude Code skill `/nixnote2-export`: compound search (time/notebook/keyword), two-step stack→notebook filter, LID selection, CSDN draft publish — Phase 7
+- ✓ CSDN article summary auto-generated from Markdown content (first 150 chars, stripped of syntax) — v1.1 fix
+- ✓ CSDN visibility default changed to "全部可见" — v1.1 fix
 
 ### Active
-- [ ] Claude Code skill `/nixnote2-export` for one-command workflow — Phase 7
+
+- [ ] CSDN article type field (原创/转载/翻译) set during publish metadata — v1.1
+- [ ] CSDN specialist column categories selected/created dynamically from note Notebook — v1.1
+- [ ] Selector stability: diagnose and fix publish page stuck issue (metadata panel DOM changes) — v1.1
+- [ ] User-facing README with install steps, config.yaml reference, usage guide — v1.1
 
 ### Out of Scope
 
@@ -73,6 +80,15 @@ One command turns a NixNote2 note into a published blog post with all images int
 | No driver.quit() in open_browser() | Chrome debug session must persist across publishing calls (D-02a) | Implemented Phase 3 |
 | CSS selectors in config.yaml, never in Python source (ROBU-01) | Selector changes require config edit, not code change | Implemented Phase 3 |
 
+## Current Milestone: v1.1 CSDN 发布质量提升
+
+**Goal:** 让 CSDN 发布元数据更完整可靠，修复发布流程稳定性问题，补充用户文档
+
+**Target features:**
+- CSDN 动态分类：根据笔记 Notebook 自动选择或新建专栏
+- 发布流程稳定性：修复选择器过期卡住问题，补充文章类型（原创/转载/翻译）
+- README 用户文档：安装、config.yaml 选项说明
+
 ## Evolution
 
 This document evolves at phase transitions and milestone boundaries.
@@ -91,4 +107,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-19 after Phase 6 completion*
+*Last updated: 2026-04-20 — Milestone v1.1 started*
