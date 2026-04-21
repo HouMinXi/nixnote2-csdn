@@ -548,9 +548,11 @@ def _set_categories(
                         # publishing — the article saves as draft without the column.
                         # Next publish will auto-match once the column exists in CSDN.
                         _log.warning(
-                            "未能自动创建专栏「%s」，草稿将在无专栏状态下保存。\n"
-                            "请手动创建：CSDN → 内容管理 → 我的专栏 → 新建专栏，\n"
-                            "名称填「%s」，之后重新发布将自动匹配。",
+                            "未能自动创建专栏「%s」，草稿已保存但未设置专栏。\n"
+                            "若现在在页面上发布文章，可直接在发布面板手动选择/新建专栏。\n"
+                            "若不立刻发布，下次再发布同一 Notebook 前请先手动建专栏：\n"
+                            "  CSDN → 内容管理 → 我的专栏 → 新建，名称填「%s」\n"
+                            "  建好后重新发布，之后所有同名 Notebook 笔记将自动匹配。",
                             notebook, notebook,
                             exc_info=True,
                         )
