@@ -416,10 +416,8 @@ def _set_categories(
             if el.get_attribute("value")
         ]
 
-        _log.warning("专栏面板：找到 %d 个专栏，notebook='%s'，全部: %s",
-                     len(existing_columns), notebook, existing_columns)
+        _log.debug("专栏面板：找到 %d 个专栏 notebook='%s'", len(existing_columns), notebook)
         matched = _match_column(notebook, existing_columns)
-        _log.warning("专栏匹配结果: matched=%r", matched)
 
         if matched is not None:
             # category_checkbox_tmpl ends with /.. — returns the <label> parent.
@@ -434,9 +432,9 @@ def _set_categories(
             )
             if not already_checked:
                 driver.execute_script("arguments[0].click()", label_el)
-                _log.warning("专栏 '%s' JS click 完成", matched)
+                _log.debug("专栏 '%s' JS click 完成", matched)
             else:
-                _log.warning("专栏 '%s' 已选中，跳过", matched)
+                _log.debug("专栏 '%s' 已选中，跳过", matched)
             time.sleep(0.5)
         else:
             # No match found
