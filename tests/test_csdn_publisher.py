@@ -444,7 +444,11 @@ def test_publish_returns_draft_url(driver, tmp_path, sample_note, sample_markdow
 
 
 def test_publish_returns_none_when_url_extraction_fails(driver, tmp_path, sample_note, sample_markdown_result):
-    """publish_to_csdn() returns None if articleId is absent from browser URL (D-04d)."""
+    """publish_to_csdn() returns None if articleId is absent from browser URL (D-04d).
+
+    WebDriverWait is patched to raise TimeoutException immediately — without
+    the patch, the real WebDriverWait would wait 10 seconds polling the URL.
+    """
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
          patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
@@ -456,7 +460,9 @@ def test_publish_returns_none_when_url_extraction_fails(driver, tmp_path, sample
          patch("nixnote2_csdn.csdn_publisher.find"), \
          patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
          patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
-         patch("nixnote2_csdn.csdn_publisher.time.sleep"):
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.WebDriverWait") as mock_wait:
+        mock_wait.return_value.until.side_effect = TimeoutException()
         driver.current_url = "https://editor.csdn.net/md/"
         result = publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
