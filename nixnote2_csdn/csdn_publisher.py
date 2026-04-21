@@ -253,18 +253,23 @@ def _set_tags(driver: webdriver.Chrome, csdn_cfg: dict, tags: list[str]) -> None
 
     No-op if tags list is empty — tag dialog is not opened.
     Each tag is typed into the autocomplete input followed by Enter.
-    A 2-second sleep after each send_keys allows the autocomplete dropdown to populate.
+
+    The input element is re-found each iteration: Vue may re-render it after
+    each tag is confirmed (stale element reference otherwise). clear() before
+    each tag prevents concatenation when ENTER takes >1s to clear the input.
+    sleep(2) after ENTER waits for the tag chip to appear before the next tag.
     """
     if not tags:
         return
     find(driver, csdn_cfg["add_tag_btn"], selector_key="add_tag_btn").click()
     time.sleep(1)
-    tag_input = find(driver, csdn_cfg["tags_input"], selector_key="tags_input")
     for tag in tags:
+        tag_input = find(driver, csdn_cfg["tags_input"], selector_key="tags_input")
+        tag_input.clear()
         tag_input.send_keys(tag)
-        time.sleep(2)  # allow autocomplete dropdown to populate (upstream pattern)
+        time.sleep(2)  # allow autocomplete dropdown to populate
         tag_input.send_keys(Keys.ENTER)
-        time.sleep(1)
+        time.sleep(2)  # wait for tag chip before next tag (increased from 1s)
     find(driver, csdn_cfg["tags_close_btn"], selector_key="tags_close_btn").click()
     time.sleep(1)
 
