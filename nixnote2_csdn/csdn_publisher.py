@@ -452,28 +452,26 @@ def _set_categories(
                     create_new = False
 
                 if create_new:
-                    # Click 新建分类专栏 to trigger contenteditable input (JS click — AI bubble)
+                    _log.warning("DEBUG step1: clicking new_btn via JS")
                     new_btn = find(
                         driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
                     )
                     driver.execute_script("arguments[0].click()", new_btn)
-                    # Wait for contenteditable span to appear and auto-focus.
-                    # Do NOT find/touch the span WebElement — polling or send_keys on it
-                    # crashes ChromeDriver (volatile contenteditable — UAT finding).
+                    _log.warning("DEBUG step2: sleeping 1s")
                     time.sleep(1.0)
+                    _log.warning("DEBUG step3: ActionChains send_keys")
                     ActionChains(driver).send_keys(notebook).send_keys(Keys.ENTER).perform()
-                    # Wait for new checkbox to appear in DOM (WebDriverWait replaces fixed sleep —
-                    # CSDN column creation is async; fixed 1-second sleep is unreliable on slow
-                    # connections. TimeoutException here propagates to caller (T-09-06 accepted).
+                    _log.warning("DEBUG step4: waiting for new checkbox")
                     new_selector = csdn_cfg["category_checkbox_tmpl"].format(
                         category=notebook
                     )
                     WebDriverWait(driver, 5).until(
                         EC.presence_of_element_located((By.XPATH, new_selector))
                     )
+                    _log.warning("DEBUG step5: clicking new checkbox")
                     new_cb = find(driver, new_selector, selector_key="category_checkbox_tmpl")
-                    if not new_cb.is_selected():
-                        new_cb.click()
+                    driver.execute_script("arguments[0].click()", new_cb)
+                    _log.warning("DEBUG step6: done creating column")
                     time.sleep(0.5)
                 else:
                     _log.warning(
@@ -482,10 +480,13 @@ def _set_categories(
     finally:
         # Always close the category panel — prevents DOM leak on exception (Kimi review HIGH)
         try:
-            find(
+            _log.warning("DEBUG finally: closing category panel")
+            close_el = find(
                 driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn"
-            ).click()
-            time.sleep(1)
+            )
+            driver.execute_script("arguments[0].click()", close_el)
+            time.sleep(0.5)
+            _log.warning("DEBUG finally: panel closed")
         except Exception:  # noqa: BLE001
             pass  # panel already closed or selector broken — continue
 
