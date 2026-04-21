@@ -601,8 +601,6 @@ PHASE9_CONFIG = {
             "article_type_label_tmpl": "//label[contains(@class,'lab-switch') and normalize-space(.)='{type}']",
             "new_category_input": "//div[@id='tagList']//span[@contenteditable='true' and contains(@class,'tag__name')]",
             "category_checkbox_all": "//input[@type='checkbox' and contains(@class,'tag__option-chk')]",
-            # Button inside overlay panel (DOM confirmed 2026-04-21)
-            "create_column_btn": "//div[contains(@class,'tag__options-content')]//button[@class='tag__btn-tag' and contains(text(),'新建分类专栏')]",
             # Override categories to empty — Phase 9 ignores this field
             "categories": [],
         }
@@ -760,15 +758,13 @@ def test_set_categories_no_match_interactive_yes():
     mock_driver.execute_script.assert_called()
 
 
-def test_set_categories_create_new_exception_blurs_and_reraises():
-    """When send_keys raises during create_new, blur is attempted and exception re-raised.
+def test_set_categories_create_new_exception_warns_and_continues():
+    """When create_new fails, warning logged with manual creation hint; no re-raise.
 
-    Guards against regressions where the exception cleanup handler:
-      (a) silently swallows the exception (breaks caller error propagation), or
-      (b) skips the blur (leaves an open contenteditable span intercepting later clicks).
+    Best-effort behavior: column creation failure does not abort the publish.
+    The draft saves without a column — user is guided to create it manually.
     """
     from unittest.mock import MagicMock, patch
-    import pytest
     from nixnote2_csdn.csdn_publisher import _set_categories
 
     mock_driver = MagicMock()
@@ -780,10 +776,7 @@ def test_set_categories_create_new_exception_blurs_and_reraises():
     broken_inp = MagicMock()
     broken_inp.send_keys.side_effect = RuntimeError("send_keys failed")
 
-    call_log = []
-
     def find_side_effect(drv, selector, selector_key="", timeout=10):
-        call_log.append(selector_key)
         if selector_key == "new_category_input":
             return broken_inp
         return MagicMock()
@@ -792,18 +785,11 @@ def test_set_categories_create_new_exception_blurs_and_reraises():
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
          patch("nixnote2_csdn.csdn_publisher.input", return_value="y"), \
          patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
-        with pytest.raises(RuntimeError, match="send_keys failed"):
-            _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
+        # Must NOT raise — best-effort means publish continues on column creation failure
+        _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
 
-    # Blur was attempted via JS body-click (execute_script called at least once)
-    assert mock_driver.execute_script.called, "blur not attempted after exception"
-
-    # Either _log.warning (blur succeeded) or _log.error (blur also failed) must be called —
-    # never silent. Check both because mock body-click will succeed (mock default return).
-    assert mock_log.warning.called or mock_log.error.called, \
-        "_log.warning/_log.error not called in exception handler"
-
-    # Exception must not be swallowed — already verified by pytest.raises above.
+    # Warning logged with user guidance (not silent failure)
+    assert mock_log.warning.called, "warning not logged on create_new failure"
 
 
 def test_set_categories_no_match_interactive_no():

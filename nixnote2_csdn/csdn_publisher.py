@@ -350,11 +350,12 @@ def _set_categories(
                 panel does not auto-dismiss during terminal interaction (UAT finding
                 2026-04-21: input() steals focus, which triggers CSDN panel close).
              b. Prompt user to create new column.
-             c. User confirms 'y': double-click add_category_btn — first click
-                re-opens the panel, second click triggers new-column contenteditable
-                span inside the open panel (CSDN Vue: button behavior depends on
-                panel state). send_keys(name); blur via body click to confirm
-                (Enter does NOT confirm on CSDN Vue span — blur does).
+             c. User confirms 'y': attempt new-column creation (best-effort).
+                On success: column created and selected. On failure: log warning
+                with manual creation instructions and continue publishing without
+                the column — draft saves successfully; column can be set manually.
+                New column creation is a one-time setup; subsequent publishes
+                will auto-match once the column exists.
              d. User declines: log warning, skip.
          - No match, interactive=False: log warning, skip immediately.
       4. Close panel in finally (silently no-ops if already closed by step 3a).
@@ -495,22 +496,12 @@ def _set_categories(
                             driver, csdn_cfg["category_close_btn"],
                             selector_key="category_close_btn",
                         )
-                        # Click 2: click "新建分类专栏" button INSIDE the open overlay panel
-                        # (div.tag__options-content) — confirmed DOM inspection 2026-04-21.
-                        # Different from click 1: add_category_btn opens the overlay;
-                        # create_column_btn is the button INSIDE the overlay that triggers
-                        # the contenteditable span for new column name input.
-                        # Regular click (not JS) — Vue requires native browser event chain
-                        # to initialize the contenteditable span; JS click skips it.
-                        # Falls back to add_category_btn for old configs without this key.
-                        _click2_key = (
-                            "create_column_btn"
-                            if "create_column_btn" in csdn_cfg
-                            else "add_category_btn"
-                        )
+                        # Click 2: same button (add_category_btn) — when panel is already
+                        # open, this click triggers the new-column contenteditable span.
+                        # Regular click (not JS) — Vue requires native browser event chain.
                         find(
-                            driver, csdn_cfg[_click2_key],
-                            selector_key=_click2_key,
+                            driver, csdn_cfg["add_category_btn"],
+                            selector_key="add_category_btn",
                         ).click()
                         time.sleep(0.8)
                         inp = find(
@@ -547,22 +538,17 @@ def _set_categories(
                             _blur_succeeded = True
                         except Exception:  # noqa: BLE001
                             pass
-                        if _blur_succeeded:
-                            # Blur closed the span — manual CSDN cleanup is likely not needed.
-                            _log.warning(
-                                "专栏 '%s' 新建失败（已尝试关闭输入框）— 请确认 CSDN 专栏设置",
-                                notebook,
-                                exc_info=True,
-                            )
-                        else:
-                            # Blur also failed — partial span may remain open on CSDN.
-                            _log.error(
-                                "专栏 '%s' 新建失败且关闭输入框失败 — CSDN 可能留有未完成的"
-                                "输入框或部分专栏名，请手动检查 CSDN 专栏设置",
-                                notebook,
-                                exc_info=True,
-                            )
-                        raise
+                        # Best-effort: new column creation is a one-time setup step.
+                        # On failure, warn user with manual instructions and continue
+                        # publishing — the article saves as draft without the column.
+                        # Next publish will auto-match once the column exists in CSDN.
+                        _log.warning(
+                            "未能自动创建专栏「%s」，草稿将在无专栏状态下保存。\n"
+                            "请手动创建：CSDN → 内容管理 → 我的专栏 → 新建专栏，\n"
+                            "名称填「%s」，之后重新发布将自动匹配。",
+                            notebook, notebook,
+                            exc_info=True,
+                        )
                 else:
                     _log.warning(
                         "用户跳过专栏分类（Notebook '%s' 无匹配）", notebook
