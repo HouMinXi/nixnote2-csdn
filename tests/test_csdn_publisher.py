@@ -732,19 +732,17 @@ def test_set_categories_no_match_interactive_yes():
     csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
     mock_el = MagicMock()
 
-    mock_actions = MagicMock()
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.input", return_value="y") as mock_input, \
-         patch("nixnote2_csdn.csdn_publisher.ActionChains", return_value=mock_actions):
+         patch("nixnote2_csdn.csdn_publisher.input", return_value="y") as mock_input:
         _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
 
     # User was prompted
     mock_input.assert_called_once()
-    # new_category_input element was located (confirmed exists before typing)
-    mock_el.send_keys.assert_not_called()  # send_keys on element no longer used
-    # ActionChains typed the notebook name (avoids send_keys on volatile contenteditable)
-    mock_actions.send_keys.assert_called()
+    # JS execute_script used for input simulation (not send_keys on element)
+    mock_el.send_keys.assert_not_called()
+    # driver.execute_script called: JS click + JS input simulation
+    mock_driver.execute_script.assert_called()
 
 
 def test_set_categories_no_match_interactive_no():
