@@ -4,7 +4,6 @@ Wave 0 DOM inspection findings will be documented here after checkpoint complete
 All tests are RED (ImportError) until Plan 05-02 creates nixnote2_csdn/csdn_publisher.py.
 """
 
-import logging
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
