@@ -30,10 +30,6 @@ platforms:
 
     # Categories metadata panel (D-01d — categories from config.yaml platforms.csdn.categories)
     add_category_btn: "//div[@id='tagList']//button[@class='tag__btn-tag' and contains(text(),'新建分类专栏')]"
-    # Button inside the open overlay panel (tag__options-content) that triggers the
-    # new-column contenteditable span — confirmed DOM inspection 2026-04-21.
-    # Distinct from add_category_btn which opens the overlay; this button is INSIDE it.
-    create_column_btn: "//div[contains(@class,'tag__options-content')]//button[@class='tag__btn-tag' and contains(text(),'新建分类专栏')]"
     # {category} is a Python .format() placeholder — Python substitutes the value at runtime
     # The category string must EXACTLY match the name of the CSDN specialist column in "我的专栏"
     category_checkbox_tmpl: "//input[@type='checkbox' and @value='{category}']/.."
