@@ -375,7 +375,10 @@ def _set_categories(
              d. User declines: log warning, skip.
          - No match, interactive=False, create_missing_columns=False:
              log warning, skip immediately.
-      4. Close panel in finally (silently no-ops if already closed by step 3a).
+      4. Close panel in finally — safety net for all paths. No-ops (timeout=3,
+         swallowed exception) if panel is already closed. For the
+         create_missing_columns=True path the panel was re-opened in step 3, so
+         the finally close IS the primary close for that path.
 
     Anti-patterns avoided:
       - Panel-close before input() prevents focus-loss auto-dismiss (UAT 2026-04-21).

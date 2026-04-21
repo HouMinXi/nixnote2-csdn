@@ -496,5 +496,6 @@ def _publish_with_login_retry(
                                interactive=is_interactive,
                                create_missing_columns=create_missing_columns)
 
+
 if __name__ == "__main__":
     cli()

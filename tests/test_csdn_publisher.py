@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.common.by import By
 
 from nixnote2_csdn.models import (
     DraftSaveError,
@@ -700,7 +701,6 @@ def test_set_categories_match_found_clicks_checkbox():
     """_set_categories finds matching column and clicks checkbox — no prompt shown."""
     from unittest.mock import MagicMock, patch
     from nixnote2_csdn.csdn_publisher import _set_categories
-    from selenium.webdriver.common.by import By
 
     mock_driver = MagicMock()
     # Simulate two checkboxes in DOM: "python" and "网络性能测试"
@@ -814,7 +814,6 @@ def test_set_categories_create_new_exception_warns_and_continues():
 def test_set_categories_no_match_interactive_no():
     """_set_categories skips creation when user answers 'n' — no new column created."""
     from unittest.mock import MagicMock, patch
-    import logging
     from nixnote2_csdn.csdn_publisher import _set_categories
 
     mock_driver = MagicMock()
@@ -825,11 +824,14 @@ def test_set_categories_no_match_interactive_no():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.input", return_value="n"):
+         patch("nixnote2_csdn.csdn_publisher.input", return_value="n"), \
+         patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
         _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
 
     # No send_keys on new_category_input — column creation skipped
     mock_el.send_keys.assert_not_called()
+    # User declined → warning logged
+    mock_log.warning.assert_called()
 
 
 def test_set_categories_no_match_noninteractive():
@@ -844,11 +846,14 @@ def test_set_categories_no_match_noninteractive():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=MagicMock()), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+         patch("nixnote2_csdn.csdn_publisher.input") as mock_input, \
+         patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
         _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=False)
 
     # Must NOT prompt in non-interactive mode
     mock_input.assert_not_called()
+    # Non-interactive no-match → warning logged
+    mock_log.warning.assert_called()
 
 
 def test_set_categories_auto_yes_legacy_config_warns():
@@ -869,7 +874,7 @@ def test_set_categories_auto_yes_legacy_config_warns():
                   if k != "category_checkbox_all"}
     legacy_cfg["categories"] = []
 
-    with patch("nixnote2_csdn.csdn_publisher.find", return_value=MagicMock()), \
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=MagicMock()) as mock_find, \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
          patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
         _set_categories(mock_driver, legacy_cfg, "SomeNotebook",
@@ -881,7 +886,9 @@ def test_set_categories_auto_yes_legacy_config_warns():
     assert "category_checkbox_all" in warning_msg or "create_missing_columns" in warning_msg, (
         f"Warning should mention the config key or flag; got: {warning_msg}"
     )
-    # Column creation must NOT be attempted (no add_category_btn click)
+    # Panel must NOT be opened and column creation must NOT be attempted:
+    # with categories=[], the function returns before any find() or find_elements() call.
+    mock_find.assert_not_called()
     mock_driver.find_elements.assert_not_called()
 
 
