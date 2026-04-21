@@ -357,7 +357,11 @@ def _set_categories(
       2. Enumerate existing columns via find_elements(category_checkbox_all).
       3. Case-insensitive match against notebook name.
          - Match found: click the matching checkbox (via category_checkbox_tmpl).
-         - No match, interactive=True:
+         - No match, create_missing_columns=True (--yes/-y flag):
+             Skip input() entirely. Close panel, then attempt new-column creation
+             (best-effort). On failure: log warning with manual creation instructions
+             and continue — draft saves without the column.
+         - No match, interactive=True, create_missing_columns=False:
              a. Close panel BEFORE calling input() — keeps Chrome focused so the
                 panel does not auto-dismiss during terminal interaction (UAT finding
                 2026-04-21: input() steals focus, which triggers CSDN panel close).
@@ -369,8 +373,12 @@ def _set_categories(
                 New column creation is a one-time setup; subsequent publishes
                 will auto-match once the column exists.
              d. User declines: log warning, skip.
-         - No match, interactive=False: log warning, skip immediately.
-      4. Close panel in finally (silently no-ops if already closed by step 3a).
+         - No match, interactive=False, create_missing_columns=False:
+             log warning, skip immediately.
+      4. Close panel in finally — safety net for all paths. No-ops (timeout=3,
+         swallowed exception) if panel is already closed. For the
+         create_missing_columns=True path the panel was re-opened in step 3, so
+         the finally close IS the primary close for that path.
 
     Anti-patterns avoided:
       - Panel-close before input() prevents focus-loss auto-dismiss (UAT 2026-04-21).
@@ -388,7 +396,13 @@ def _set_categories(
         driver: Active Selenium Chrome WebDriver.
         csdn_cfg: Platforms.csdn section from loaded config dict.
         notebook: NoteData.notebook value for matching against CSDN columns.
-        interactive: When False, skips prompt and logs warning on no-match.
+        interactive: When False, skips the new-column prompt and logs a warning
+            on no-match. Ignored when create_missing_columns=True.
+        create_missing_columns: When True (CLI --yes/-y flag), auto-attempts column
+            creation on no-match without prompting. Takes precedence over interactive —
+            column creation is attempted even when interactive=False. Has no effect
+            on the legacy config path (when category_checkbox_all is absent from
+            config.yaml); a warning is logged and the column step is skipped instead.
     """
     # Guard: empty notebook cannot match any CSDN column — skip gracefully
     if not notebook:
@@ -398,7 +412,14 @@ def _set_categories(
     # Phase 9: if category_checkbox_all key is absent, fall back to legacy static categories
     # (backward-compatible: old config without Phase 9 keys still works via deprecated path)
     if "category_checkbox_all" not in csdn_cfg:
-        # Legacy path: static categories list (deprecated; Phase 9 replaces this)
+        # Legacy path: static categories list (deprecated; Phase 9 replaces this).
+        # create_missing_columns has no effect here — dynamic column creation requires
+        # the Phase 9 category_checkbox_all key. Add that key to config to enable --yes.
+        if create_missing_columns:
+            _log.warning(
+                "create_missing_columns=True (--yes) 对旧版 config 无效："
+                " 需先在 config.yaml 中添加 category_checkbox_all 键以启用动态专栏匹配。"
+            )
         categories = csdn_cfg.get("categories", [])
         if not categories:
             return
@@ -483,7 +504,7 @@ def _set_categories(
                 if create_missing_columns:
                     # --yes flag: skip prompt, auto-create
                     create_new = True
-                    _log.info("--yes: 自动新建专栏「%s」", notebook)
+                    _log.debug("--yes: 将自动新建专栏「%s」", notebook)
                 else:
                     try:
                         answer = input(
@@ -545,13 +566,11 @@ def _set_categories(
                         # WebDriverException — the only documented failure modes. There is
                         # no motivation to run blur cleanup on KeyboardInterrupt/SystemExit
                         # (the span would not be open at those points in normal signal flow).
-                        _blur_succeeded = False  # track cleanup outcome for log level selection
                         try:
                             driver.execute_script(
                                 "arguments[0].click()",
                                 driver.find_element(By.TAG_NAME, "body"),
                             )
-                            _blur_succeeded = True
                         except Exception:  # noqa: BLE001
                             pass
                         # Best-effort: new column creation is a one-time setup step.

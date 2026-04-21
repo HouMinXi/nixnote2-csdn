@@ -4,13 +4,13 @@ Wave 0 DOM inspection findings will be documented here after checkpoint complete
 All tests are RED (ImportError) until Plan 05-02 creates nixnote2_csdn/csdn_publisher.py.
 """
 
-import logging
 from pathlib import Path
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.common.by import By
 
 from nixnote2_csdn.models import (
     DraftSaveError,
@@ -698,9 +698,8 @@ def test_set_article_type_raises_selector_error_on_timeout():
 
 def test_set_categories_match_found_clicks_checkbox():
     """_set_categories finds matching column and clicks checkbox — no prompt shown."""
-    from unittest.mock import MagicMock, patch, call
+    from unittest.mock import MagicMock, patch
     from nixnote2_csdn.csdn_publisher import _set_categories
-    from selenium.webdriver.common.by import By
 
     mock_driver = MagicMock()
     # Simulate two checkboxes in DOM: "python" and "网络性能测试"
@@ -734,24 +733,43 @@ def test_set_categories_no_match_interactive_yes():
       2. input() called → 'y'.
       3. Inline add_category_btn clicked → contenteditable span → send_keys(name).
       4. Body click (blur) confirms column creation (Enter ignored by CSDN Vue).
+
+    Ordering invariant: panel close (execute_script on close_el) must happen
+    BEFORE input() is invoked — this is the UAT-derived safety property.
     """
     from unittest.mock import MagicMock, patch
     from nixnote2_csdn.csdn_publisher import _set_categories
 
     mock_driver = MagicMock()
-    # No existing columns
     mock_driver.find_elements.return_value = []
 
     csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
     mock_el = MagicMock()
 
+    call_order: list[str] = []
+
+    def track_execute_script(*args, **kwargs):
+        call_order.append("execute_script")
+
+    mock_driver.execute_script.side_effect = track_execute_script
+
+    def track_input(prompt=""):
+        call_order.append("input")
+        return "y"
+
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.input", return_value="y") as mock_input:
+         patch("nixnote2_csdn.csdn_publisher.input", side_effect=track_input):
         _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
 
-    # User was prompted
-    mock_input.assert_called_once()
+    # Panel must be closed (execute_script) BEFORE user is prompted (input)
+    first_exec = next((i for i, op in enumerate(call_order) if op == "execute_script"), None)
+    first_input = next((i for i, op in enumerate(call_order) if op == "input"), None)
+    assert first_exec is not None, "Panel close (execute_script) never called"
+    assert first_input is not None, "input() never called"
+    assert first_exec < first_input, (
+        f"Panel must be closed BEFORE input() — order was: {call_order}"
+    )
     # inp.send_keys(notebook) called with exact notebook name (not Enter — blur confirms)
     mock_el.send_keys.assert_called_once_with("NewNotebook")
     # JS body-click blur was issued (execute_script called — bypass overlay interception)
@@ -795,7 +813,6 @@ def test_set_categories_create_new_exception_warns_and_continues():
 def test_set_categories_no_match_interactive_no():
     """_set_categories skips creation when user answers 'n' — no new column created."""
     from unittest.mock import MagicMock, patch
-    import logging
     from nixnote2_csdn.csdn_publisher import _set_categories
 
     mock_driver = MagicMock()
@@ -806,11 +823,14 @@ def test_set_categories_no_match_interactive_no():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.input", return_value="n"):
+         patch("nixnote2_csdn.csdn_publisher.input", return_value="n"), \
+         patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
         _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
 
     # No send_keys on new_category_input — column creation skipped
     mock_el.send_keys.assert_not_called()
+    # User declined → warning logged
+    mock_log.warning.assert_called()
 
 
 def test_set_categories_no_match_noninteractive():
@@ -825,11 +845,104 @@ def test_set_categories_no_match_noninteractive():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=MagicMock()), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+         patch("nixnote2_csdn.csdn_publisher.input") as mock_input, \
+         patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
         _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=False)
 
     # Must NOT prompt in non-interactive mode
     mock_input.assert_not_called()
+    # Non-interactive no-match → warning logged
+    mock_log.warning.assert_called()
+
+
+def test_set_categories_auto_yes_legacy_config_warns():
+    """create_missing_columns=True on legacy config (no category_checkbox_all) logs a warning.
+
+    Legacy config: category_checkbox_all absent, categories=[]. _set_categories must:
+      - NOT raise
+      - Log a warning mentioning create_missing_columns / --yes
+      - Return without attempting column creation
+    """
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+
+    # Legacy config: category_checkbox_all absent, empty categories list
+    legacy_cfg = {k: v for k, v in PHASE9_CONFIG["platforms"]["csdn"].items()
+                  if k != "category_checkbox_all"}
+    legacy_cfg["categories"] = []
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=MagicMock()) as mock_find, \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
+        _set_categories(mock_driver, legacy_cfg, "SomeNotebook",
+                        interactive=True, create_missing_columns=True)
+
+    # Warning must mention the limitation so user knows --yes is ineffective here
+    assert mock_log.warning.called, "Expected warning for --yes on legacy config"
+    warning_msg = str(mock_log.warning.call_args)
+    assert "category_checkbox_all" in warning_msg or "create_missing_columns" in warning_msg, (
+        f"Warning should mention the config key or flag; got: {warning_msg}"
+    )
+    # Panel must NOT be opened and column creation must NOT be attempted:
+    # with categories=[], the function returns before any find() or find_elements() call.
+    mock_find.assert_not_called()
+    mock_driver.find_elements.assert_not_called()
+
+
+def test_set_categories_auto_yes_skips_prompt():
+    """create_missing_columns=True skips input() and auto-attempts creation (--yes flag).
+
+    interactive=True, create_missing_columns=True:
+    Column creation must be attempted WITHOUT ever calling input().
+    """
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+    mock_driver.find_elements.return_value = []  # no existing columns
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    mock_el = MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+        _set_categories(mock_driver, csdn_cfg, "NewNotebook",
+                        interactive=True, create_missing_columns=True)
+
+    # --yes must bypass the prompt entirely
+    mock_input.assert_not_called()
+    # Column creation attempted: send_keys(notebook) on contenteditable span
+    mock_el.send_keys.assert_called_once_with("NewNotebook")
+
+
+def test_set_categories_auto_yes_noninteractive():
+    """create_missing_columns=True overrides interactive=False — column creation still attempted.
+
+    When --yes is set, the interactive flag is irrelevant for the no-match branch.
+    Creation must be attempted even when interactive=False (skill invocation).
+    """
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+    mock_driver.find_elements.return_value = []
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+    mock_el = MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+        _set_categories(mock_driver, csdn_cfg, "NewNotebook",
+                        interactive=False, create_missing_columns=True)
+
+    # Must NOT prompt
+    mock_input.assert_not_called()
+    # Must attempt creation regardless of interactive=False
+    mock_el.send_keys.assert_called_once_with("NewNotebook")
 
 
 def test_set_categories_match_case_insensitive():
@@ -857,7 +970,7 @@ def test_set_categories_match_case_insensitive():
 
 def test_publish_to_csdn_passes_interactive_flag(driver, tmp_path, sample_note, sample_markdown_result):
     """publish_to_csdn(interactive=False) passes interactive=False to _set_categories."""
-    from unittest.mock import MagicMock, patch, call
+    from unittest.mock import MagicMock, patch
 
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
@@ -871,16 +984,61 @@ def test_publish_to_csdn_passes_interactive_flag(driver, tmp_path, sample_note, 
          patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
          patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher._set_article_type") as mock_set_type, \
+         patch("nixnote2_csdn.csdn_publisher._set_article_type"), \
          patch("nixnote2_csdn.csdn_publisher._set_categories") as mock_set_cats:
         driver.current_url = "https://editor.csdn.net/md/?articleId=99"
         publish_to_csdn("42", driver, PHASE9_CONFIG, tmp_path / "db.db", tmp_path,
                         interactive=False)
 
-    # _set_categories must be called with interactive=False
-    assert mock_set_cats.called
-    _, kwargs = mock_set_cats.call_args
-    assert kwargs.get("interactive") is False or mock_set_cats.call_args[0][-1] is False
+    # _set_categories(driver, csdn_cfg, notebook, interactive, create_missing_columns=...)
+    # interactive is the 4th positional arg (index 3); create_missing_columns is keyword.
+    mock_set_cats.assert_called_once()
+    pos_args = mock_set_cats.call_args.args
+    kw_args = mock_set_cats.call_args.kwargs
+    interactive_value = kw_args.get("interactive", pos_args[3] if len(pos_args) > 3 else None)
+    assert interactive_value is False, (
+        f"Expected interactive=False, got call_args={mock_set_cats.call_args}"
+    )
+
+
+def test_publish_to_csdn_passes_create_missing_columns_flag(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn(create_missing_columns=True) passes create_missing_columns=True to _set_categories.
+
+    Guards against someone removing create_missing_columns=create_missing_columns from
+    the _set_categories call site in csdn_publisher.py — the CLI integration test covers
+    the full chain, but this test pins the boundary at publish_to_csdn specifically.
+    """
+    from unittest.mock import MagicMock, patch
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value="# Hello"), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher._set_article_type"), \
+         patch("nixnote2_csdn.csdn_publisher._set_categories") as mock_set_cats:
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, PHASE9_CONFIG, tmp_path / "db.db", tmp_path,
+                        create_missing_columns=True)
+
+    # _set_categories(driver, csdn_cfg, notebook, interactive, create_missing_columns=...)
+    # create_missing_columns is currently a keyword arg; handle positional fallback for
+    # robustness (mirrors the symmetric assertion in test_publish_to_csdn_passes_interactive_flag).
+    mock_set_cats.assert_called_once()
+    pos_args = mock_set_cats.call_args.args
+    kw_args = mock_set_cats.call_args.kwargs
+    cmc_value = kw_args.get("create_missing_columns",
+                             pos_args[4] if len(pos_args) > 4 else None)
+    assert cmc_value is True, (
+        f"Expected create_missing_columns=True, got call_args={mock_set_cats.call_args}"
+    )
 
 
 class TestGenerateSummary:
