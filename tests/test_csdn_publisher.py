@@ -601,6 +601,8 @@ PHASE9_CONFIG = {
             "article_type_label_tmpl": "//label[contains(@class,'lab-switch') and normalize-space(.)='{type}']",
             "new_category_input": "//div[@id='tagList']//span[@contenteditable='true' and contains(@class,'tag__name')]",
             "category_checkbox_all": "//input[@type='checkbox' and contains(@class,'tag__option-chk')]",
+            # Button inside overlay panel (DOM confirmed 2026-04-21)
+            "create_column_btn": "//div[contains(@class,'tag__options-content')]//button[@class='tag__btn-tag' and contains(text(),'新建分类专栏')]",
             # Override categories to empty — Phase 9 ignores this field
             "categories": [],
         }
