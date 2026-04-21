@@ -349,9 +349,10 @@ def _set_categories(
                 panel does not auto-dismiss during terminal interaction (UAT finding
                 2026-04-21: input() steals focus, which triggers CSDN panel close).
              b. Prompt user to create new column.
-             c. User confirms 'y': click 新建分类专栏 inline button (panel is closed,
-                so the inline button triggers the contenteditable span, not a panel
-                re-open); send_keys(name); blur via body click to confirm creation
+             c. User confirms 'y': double-click add_category_btn — first click
+                re-opens the panel, second click triggers new-column contenteditable
+                span inside the open panel (CSDN Vue: button behavior depends on
+                panel state). send_keys(name); blur via body click to confirm
                 (Enter does NOT confirm on CSDN Vue span — blur does).
              d. User declines: log warning, skip.
          - No match, interactive=False: log warning, skip immediately.
@@ -475,18 +476,33 @@ def _set_categories(
                     create_new = False
 
                 if create_new:
-                    # Panel is closed — inline button now triggers contenteditable span
-                    # directly (not panel re-open). send_keys(name) then blur via body
-                    # click confirms creation. Enter key is ignored by CSDN Vue span.
+                    # Panel was closed before input(). To create a new column:
+                    #   Click 1: re-opens the category panel (same as initial open)
+                    #   Click 2: triggers new-column contenteditable span INSIDE the
+                    #            already-open panel (CSDN Vue behavior: button toggles
+                    #            between "open panel" and "create new" based on state)
+                    # Blur via body click confirms the column (Enter is ignored by Vue).
                     try:
-                        # find() is inside try so that SelectorError on add_category_btn
-                        # still enters the blur-cleanup handler (structural gap fix, C3P2).
-                        new_btn = find(
-                            driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
+                        # Click 1: re-open panel (same timing as initial open at line 405-406)
+                        find(
+                            driver, csdn_cfg["add_category_btn"],
+                            selector_key="add_category_btn",
+                        ).click()
+                        time.sleep(1)
+                        # Confirm panel is fully open (close button visible = animation done)
+                        find(
+                            driver, csdn_cfg["category_close_btn"],
+                            selector_key="category_close_btn",
                         )
+                        # Click 2: trigger new-column creation inside the open panel.
+                        # find() does a fresh WebDriverWait — returns a live element in the
+                        # current DOM state (no staleness from click 1's element reference).
                         # Regular click (not JS) — Vue requires native browser event chain
                         # to initialize the contenteditable span; JS click skips it.
-                        new_btn.click()
+                        find(
+                            driver, csdn_cfg["add_category_btn"],
+                            selector_key="add_category_btn",
+                        ).click()
                         time.sleep(0.8)
                         inp = find(
                             driver, csdn_cfg["new_category_input"],
