@@ -416,16 +416,27 @@ def _set_categories(
             if el.get_attribute("value")
         ]
 
-        _log.warning("专栏面板：找到 %d 个专栏，notebook='%s'，前5: %s",
-                     len(existing_columns), notebook, existing_columns[:5])
+        _log.warning("专栏面板：找到 %d 个专栏，notebook='%s'，全部: %s",
+                     len(existing_columns), notebook, existing_columns)
         matched = _match_column(notebook, existing_columns)
+        _log.warning("专栏匹配结果: matched=%r", matched)
 
         if matched is not None:
-            # Match found — click checkbox (guard against already-selected state)
-            selector = csdn_cfg["category_checkbox_tmpl"].format(category=matched)
-            cb_el = find(driver, selector, selector_key="category_checkbox_tmpl")
-            if not cb_el.is_selected():
-                cb_el.click()
+            # category_checkbox_tmpl ends with /.. — returns the <label> parent.
+            # JS click on label; check is_selected via the enumerated checkbox elements.
+            checkbox_xpath = csdn_cfg["category_checkbox_tmpl"].format(category=matched)
+            label_el = find(driver, checkbox_xpath, selector_key="category_checkbox_tmpl")
+            # Re-use category_checkbox_all to find the matching input for is_selected check
+            already_checked = any(
+                el.is_selected()
+                for el in driver.find_elements(By.XPATH, csdn_cfg["category_checkbox_all"])
+                if el.get_attribute("value") == matched
+            )
+            if not already_checked:
+                driver.execute_script("arguments[0].click()", label_el)
+                _log.warning("专栏 '%s' JS click 完成", matched)
+            else:
+                _log.warning("专栏 '%s' 已选中，跳过", matched)
             time.sleep(0.5)
         else:
             # No match found
