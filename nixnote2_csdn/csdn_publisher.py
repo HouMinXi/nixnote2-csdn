@@ -397,7 +397,9 @@ def _set_categories(
             on no-match. Ignored when create_missing_columns=True.
         create_missing_columns: When True (CLI --yes/-y flag), auto-attempts column
             creation on no-match without prompting. Takes precedence over interactive —
-            column creation is attempted even when interactive=False.
+            column creation is attempted even when interactive=False. Has no effect
+            on the legacy config path (when category_checkbox_all is absent from
+            config.yaml); a warning is logged and the column step is skipped instead.
     """
     # Guard: empty notebook cannot match any CSDN column — skip gracefully
     if not notebook:

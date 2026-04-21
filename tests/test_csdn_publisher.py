@@ -6,7 +6,7 @@ All tests are RED (ImportError) until Plan 05-02 creates nixnote2_csdn/csdn_publ
 
 import logging
 from pathlib import Path
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from selenium import webdriver
@@ -698,7 +698,7 @@ def test_set_article_type_raises_selector_error_on_timeout():
 
 def test_set_categories_match_found_clicks_checkbox():
     """_set_categories finds matching column and clicks checkbox — no prompt shown."""
-    from unittest.mock import MagicMock, patch, call
+    from unittest.mock import MagicMock, patch
     from nixnote2_csdn.csdn_publisher import _set_categories
     from selenium.webdriver.common.by import By
 
@@ -851,6 +851,40 @@ def test_set_categories_no_match_noninteractive():
     mock_input.assert_not_called()
 
 
+def test_set_categories_auto_yes_legacy_config_warns():
+    """create_missing_columns=True on legacy config (no category_checkbox_all) logs a warning.
+
+    Legacy config: category_checkbox_all absent, categories=[]. _set_categories must:
+      - NOT raise
+      - Log a warning mentioning create_missing_columns / --yes
+      - Return without attempting column creation
+    """
+    from unittest.mock import MagicMock, patch
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+
+    # Legacy config: category_checkbox_all absent, empty categories list
+    legacy_cfg = {k: v for k, v in PHASE9_CONFIG["platforms"]["csdn"].items()
+                  if k != "category_checkbox_all"}
+    legacy_cfg["categories"] = []
+
+    with patch("nixnote2_csdn.csdn_publisher.find", return_value=MagicMock()), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
+        _set_categories(mock_driver, legacy_cfg, "SomeNotebook",
+                        interactive=True, create_missing_columns=True)
+
+    # Warning must mention the limitation so user knows --yes is ineffective here
+    assert mock_log.warning.called, "Expected warning for --yes on legacy config"
+    warning_msg = str(mock_log.warning.call_args)
+    assert "category_checkbox_all" in warning_msg or "create_missing_columns" in warning_msg, (
+        f"Warning should mention the config key or flag; got: {warning_msg}"
+    )
+    # Column creation must NOT be attempted (no add_category_btn click)
+    mock_driver.find_elements.assert_not_called()
+
+
 def test_set_categories_auto_yes_skips_prompt():
     """create_missing_columns=True skips input() and auto-attempts creation (--yes flag).
 
@@ -868,9 +902,7 @@ def test_set_categories_auto_yes_skips_prompt():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.WebDriverWait") as mock_wdw, \
          patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
-        mock_wdw.return_value.until.return_value = MagicMock()
         _set_categories(mock_driver, csdn_cfg, "NewNotebook",
                         interactive=True, create_missing_columns=True)
 
@@ -897,9 +929,7 @@ def test_set_categories_auto_yes_noninteractive():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
-         patch("nixnote2_csdn.csdn_publisher.WebDriverWait") as mock_wdw, \
          patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
-        mock_wdw.return_value.until.return_value = MagicMock()
         _set_categories(mock_driver, csdn_cfg, "NewNotebook",
                         interactive=False, create_missing_columns=True)
 
@@ -992,9 +1022,15 @@ def test_publish_to_csdn_passes_create_missing_columns_flag(driver, tmp_path, sa
         publish_to_csdn("42", driver, PHASE9_CONFIG, tmp_path / "db.db", tmp_path,
                         create_missing_columns=True)
 
+    # _set_categories(driver, csdn_cfg, notebook, interactive, create_missing_columns=...)
+    # create_missing_columns is currently a keyword arg; handle positional fallback for
+    # robustness (mirrors the symmetric assertion in test_publish_to_csdn_passes_interactive_flag).
     mock_set_cats.assert_called_once()
+    pos_args = mock_set_cats.call_args.args
     kw_args = mock_set_cats.call_args.kwargs
-    assert kw_args.get("create_missing_columns") is True, (
+    cmc_value = kw_args.get("create_missing_columns",
+                             pos_args[4] if len(pos_args) > 4 else None)
+    assert cmc_value is True, (
         f"Expected create_missing_columns=True, got call_args={mock_set_cats.call_args}"
     )
 
