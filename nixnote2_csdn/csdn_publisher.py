@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pyperclip
 from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver import ActionChains, Keys
 
 from selenium.webdriver.common.by import By
@@ -635,8 +636,7 @@ def _save_as_draft(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
     DraftSaveError reason includes str(exc) so the CLI user sees the SelectorError
     message (with config.yaml pointer) even when catching DraftSaveError (STAB-02).
 
-    A 2-second sleep after the click allows CSDN to complete the save and update
-    the browser URL before _extract_draft_url() reads driver.current_url.
+    URL update wait is handled by _extract_draft_url() via WebDriverWait.
     """
     try:
         find(
@@ -651,19 +651,30 @@ def _save_as_draft(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
         raise DraftSaveError(
             f"保存为草稿 failed: {exc}"
         ) from exc
-    time.sleep(2)  # allow save to complete before URL extraction
 
 
 def _extract_draft_url(driver: webdriver.Chrome) -> str | None:
     """Extract draft URL from browser URL after save (D-04d).
 
-    Parses the browser's current URL using urllib.parse.parse_qs() to extract
-    the articleId query parameter. Returns the full URL if articleId is present,
-    None otherwise (D-04d). Never raises — logs INFO on success, WARNING on failure.
+    Waits up to 10 seconds for CSDN to update the browser URL with the
+    articleId query parameter (CSDN server-side save is async — the URL
+    update can take 2-8 seconds depending on server load).
 
-    urllib.parse.parse_qs() handles malformed URLs gracefully, returning an
-    empty dict when no query parameters are present (T-05-02-08 accepted).
+    Stale articleId is not a concern: each publish_to_csdn() call opens a
+    new tab navigating to the base editor URL (no articleId), so the URL
+    always starts clean.
+
+    Returns the full URL if articleId is present, None otherwise (D-04d).
+    Never raises — logs INFO on success, WARNING on timeout.
     """
+    try:
+        WebDriverWait(driver, 10).until(EC.url_contains("articleId"))
+    except TimeoutException:
+        _log.warning(
+            "Draft URL extraction timed out (10s) — articleId not in URL: %s",
+            driver.current_url,
+        )
+        return None
     current_url = driver.current_url
     parsed = urlparse(current_url)
     params = parse_qs(parsed.query)
@@ -671,7 +682,4 @@ def _extract_draft_url(driver: webdriver.Chrome) -> str | None:
     if article_id:
         _log.info("Draft saved with articleId=%s: %s", article_id, current_url)
         return current_url
-    _log.warning(
-        "Draft URL extraction failed — articleId not in URL: %s", current_url
-    )
     return None
