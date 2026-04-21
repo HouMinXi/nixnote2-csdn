@@ -111,4 +111,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-21 — v1.1 complete (Phase 10: README, tag fix, best-effort column creation, draft URL timing)*
+*Last updated: 2026-04-21 — v1.1 complete, all 10 phases executed (Phase 10: README DOC-01/02/03 — ChromeDriver note, --yes flag, category_checkbox_all, /nixnote2-export skill guide)*
