@@ -403,6 +403,12 @@ def _set_categories(
         # Confirm panel is open: find close button first (Pitfall 4 — ensures panel fully loaded)
         find(driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn")
 
+        # Wait for checkboxes to render (Vue renders list asynchronously after panel opens)
+        # find_elements is instant — must wait before calling it
+        WebDriverWait(driver, 5).until(
+            EC.presence_of_element_located((By.XPATH, csdn_cfg["category_checkbox_all"]))
+        )
+
         # Enumerate existing columns from DOM (ROBU-01: XPath from config, not Python literal)
         existing_columns = [
             el.get_attribute("value")
@@ -410,6 +416,8 @@ def _set_categories(
             if el.get_attribute("value")
         ]
 
+        _log.warning("专栏面板：找到 %d 个专栏，notebook='%s'，前5: %s",
+                     len(existing_columns), notebook, existing_columns[:5])
         matched = _match_column(notebook, existing_columns)
 
         if matched is not None:
