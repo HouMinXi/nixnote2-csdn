@@ -739,10 +739,10 @@ def test_set_categories_no_match_interactive_yes():
 
     # User was prompted
     mock_input.assert_called_once()
-    # JS execute_script used for input simulation (not send_keys on element)
-    mock_el.send_keys.assert_not_called()
-    # driver.execute_script called: JS click + JS input simulation
-    mock_driver.execute_script.assert_called()
+    # new_btn.click() triggered (regular Selenium click for full event chain)
+    mock_el.click.assert_called()
+    # inp.send_keys(notebook + Enter) called to type into the span
+    mock_el.send_keys.assert_called()
 
 
 def test_set_categories_no_match_interactive_no():
