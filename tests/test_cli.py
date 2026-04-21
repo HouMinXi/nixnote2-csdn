@@ -106,11 +106,16 @@ def test_publish_prints_url():
 
 
 def test_publish_platform_default_csdn():
-    """nixnote2-pub publish <lid> with no --platform flag defaults to csdn (D-01d)."""
+    """nixnote2-pub publish <lid> with no --platform flag defaults to csdn (D-01d).
+
+    Also verifies that omitting --yes means create_missing_columns=False (default).
+    """
     runner = CliRunner(mix_stderr=False)
+    captured: dict = {}
 
     def fake_publish(lid, driver, config, db_path, output_dir, interactive=True,
                      create_missing_columns=False):
+        captured["create_missing_columns"] = create_missing_columns
         return PublishResult(draft_url="https://editor.csdn.net/md/?articleId=1", title="T")
 
     with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
@@ -121,6 +126,36 @@ def test_publish_platform_default_csdn():
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
         result = runner.invoke(cli, ["publish", "42"])
     assert result.exit_code == 0, result.output
+    assert captured.get("create_missing_columns") is False, (
+        "No --yes flag: create_missing_columns must default to False"
+    )
+
+
+def test_publish_yes_flag_propagates_create_missing_columns():
+    """--yes flag results in publish_to_csdn called with create_missing_columns=True (CLI wiring).
+
+    Verifies the full CLI → _publish_with_login_retry → publish_to_csdn wiring.
+    This is the integration-layer test for the --yes/-y flag (P1 finding).
+    """
+    runner = CliRunner(mix_stderr=False)
+    captured: dict = {}
+
+    def fake_publish(lid, driver, config, db_path, output_dir, interactive=True,
+                     create_missing_columns=False):
+        captured["create_missing_columns"] = create_missing_columns
+        return PublishResult(draft_url="https://editor.csdn.net/md/?articleId=1", title="T")
+
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", side_effect=fake_publish):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=MagicMock())
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert captured.get("create_missing_columns") is True, (
+        "--yes flag must propagate create_missing_columns=True to publish_to_csdn"
+    )
 
 
 # ---------------------------------------------------------------------------

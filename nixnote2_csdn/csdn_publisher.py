@@ -357,7 +357,11 @@ def _set_categories(
       2. Enumerate existing columns via find_elements(category_checkbox_all).
       3. Case-insensitive match against notebook name.
          - Match found: click the matching checkbox (via category_checkbox_tmpl).
-         - No match, interactive=True:
+         - No match, create_missing_columns=True (--yes/-y flag):
+             Skip input() entirely. Close panel, then attempt new-column creation
+             (best-effort). On failure: log warning with manual creation instructions
+             and continue — draft saves without the column.
+         - No match, interactive=True, create_missing_columns=False:
              a. Close panel BEFORE calling input() — keeps Chrome focused so the
                 panel does not auto-dismiss during terminal interaction (UAT finding
                 2026-04-21: input() steals focus, which triggers CSDN panel close).
@@ -369,7 +373,8 @@ def _set_categories(
                 New column creation is a one-time setup; subsequent publishes
                 will auto-match once the column exists.
              d. User declines: log warning, skip.
-         - No match, interactive=False: log warning, skip immediately.
+         - No match, interactive=False, create_missing_columns=False:
+             log warning, skip immediately.
       4. Close panel in finally (silently no-ops if already closed by step 3a).
 
     Anti-patterns avoided:
@@ -388,7 +393,11 @@ def _set_categories(
         driver: Active Selenium Chrome WebDriver.
         csdn_cfg: Platforms.csdn section from loaded config dict.
         notebook: NoteData.notebook value for matching against CSDN columns.
-        interactive: When False, skips prompt and logs warning on no-match.
+        interactive: When False, skips the new-column prompt and logs a warning
+            on no-match. Ignored when create_missing_columns=True.
+        create_missing_columns: When True (CLI --yes/-y flag), auto-attempts column
+            creation on no-match without prompting. Takes precedence over interactive —
+            column creation is attempted even when interactive=False.
     """
     # Guard: empty notebook cannot match any CSDN column — skip gracefully
     if not notebook:
@@ -483,7 +492,7 @@ def _set_categories(
                 if create_missing_columns:
                     # --yes flag: skip prompt, auto-create
                     create_new = True
-                    _log.info("--yes: 自动新建专栏「%s」", notebook)
+                    _log.debug("--yes: 将自动新建专栏「%s」", notebook)
                 else:
                     try:
                         answer = input(

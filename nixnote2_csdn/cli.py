@@ -469,11 +469,14 @@ def _publish_with_login_retry(
         config: Loaded config dict from load_config().
         db_path: Path to NixNote2 SQLite database.
         output_dir: Directory for materialized image files.
+        create_missing_columns: Forwarded to publish_to_csdn() — when True (CLI --yes/-y),
+            skips the interactive new-column prompt and auto-attempts column creation.
 
     Returns:
         PublishResult with draft_url and any failed_images.
     """
-    # sys.stdin.isatty() is False when called from Claude Code skill (no TTY).
+    # interactive=False when invoked from Claude Code skill (no TTY);
+    # create_missing_columns=True when --yes/-y flag is set (skips prompt, auto-creates column).
     is_interactive = sys.stdin.isatty()
     try:
         return publish_to_csdn(lid, driver, config, db_path, output_dir,
@@ -488,7 +491,7 @@ def _publish_with_login_retry(
             pass  # non-TTY environment — proceed to retry immediately
         except KeyboardInterrupt:
             raise NotLoggedInError("csdn")  # user cancelled login — abort, do not retry
-        # Retry once after login
+        # Retry once after login (same interactive/create_missing_columns context)
         return publish_to_csdn(lid, driver, config, db_path, output_dir,
                                interactive=is_interactive,
                                create_missing_columns=create_missing_columns)
