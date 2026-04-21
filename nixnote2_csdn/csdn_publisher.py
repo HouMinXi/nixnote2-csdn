@@ -49,6 +49,7 @@ def publish_to_csdn(
     db_path: Path,
     output_dir: Path,
     interactive: bool = True,
+    create_missing_columns: bool = False,
 ) -> PublishResult:
     """Publish a NixNote2 note to CSDN as a draft (PUBL-01, PUBL-04).
 
@@ -77,6 +78,10 @@ def publish_to_csdn(
             matching column is found. Set to False when called from non-TTY environments
             (skill invocation, scripts) to skip the prompt and log a warning instead.
             CLI callers should pass interactive=sys.stdin.isatty() (Phase 9 D-A1).
+        create_missing_columns: When True, automatically attempt to create a new CSDN
+            column when no match is found for the note's Notebook — equivalent to
+            answering 'y' at the interactive prompt. Enabled by CLI --yes/-y flag.
+            Takes precedence over the interactive prompt (skips input() entirely).
 
     Returns:
         PublishResult with draft_url (str if articleId found in browser URL, else None),
@@ -151,7 +156,8 @@ def publish_to_csdn(
         # Phase 9: article type — lab-switch labels are inside the modal (confirmed DOM 2026-04-21)
         _set_article_type(driver, csdn_cfg, note.notebook)
         _set_tags(driver, csdn_cfg, note.tags)
-        _set_categories(driver, csdn_cfg, note.notebook, interactive)
+        _set_categories(driver, csdn_cfg, note.notebook, interactive,
+                        create_missing_columns=create_missing_columns)
         _set_visibility(driver, csdn_cfg)
         _set_summary(driver, csdn_cfg, _generate_summary(final_markdown))
 
@@ -339,6 +345,7 @@ def _set_categories(
     csdn_cfg: dict,
     notebook: str,
     interactive: bool = True,
+    create_missing_columns: bool = False,
 ) -> None:
     """Set CSDN specialist column category from note notebook name (META-01).
 
@@ -456,14 +463,13 @@ def _set_categories(
             time.sleep(0.5)
         else:
             # No match found
-            if not interactive:
+            if not interactive and not create_missing_columns:
                 _log.warning(
                     "非交互模式：跳过专栏分类（Notebook '%s' 无匹配）", notebook
                 )
             else:
-                # Close panel BEFORE input() — input() steals terminal focus, which
-                # triggers CSDN to auto-dismiss the panel (UAT finding 2026-04-21).
-                # Closing first keeps Chrome active so the inline button works after.
+                # Close panel before input()/creation — input() steals terminal focus,
+                # triggering CSDN to auto-dismiss the panel (UAT finding 2026-04-21).
                 try:
                     close_el = find(
                         driver, csdn_cfg["category_close_btn"],
@@ -474,13 +480,18 @@ def _set_categories(
                 except Exception:  # noqa: BLE001
                     pass  # panel may have already dismissed — continue
 
-                try:
-                    answer = input(
-                        f"没有找到与 '{notebook}' 匹配的专栏，是否新建？[y/N] "
-                    ).strip().lower()
-                    create_new = answer in ("y", "yes")
-                except EOFError:
-                    create_new = False
+                if create_missing_columns:
+                    # --yes flag: skip prompt, auto-create
+                    create_new = True
+                    _log.info("--yes: 自动新建专栏「%s」", notebook)
+                else:
+                    try:
+                        answer = input(
+                            f"没有找到与 '{notebook}' 匹配的专栏，是否新建？[y/N] "
+                        ).strip().lower()
+                        create_new = answer in ("y", "yes")
+                    except EOFError:
+                        create_new = False
 
                 if create_new:
                     # Panel was closed before input(). To create a new column:

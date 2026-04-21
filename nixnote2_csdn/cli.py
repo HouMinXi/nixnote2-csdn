@@ -361,6 +361,11 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
 )
 @click.option("--db", default=None, help="NixNote2 database path override.")
 @click.option("--config", "config_path", default=None, help="config.yaml path override.")
+@click.option(
+    "--yes", "-y", "auto_yes",
+    is_flag=True, default=False,
+    help="自动新建不存在的 CSDN 专栏，无需交互确认。",
+)
 @click.pass_context
 def cmd_publish(
     ctx: click.Context,
@@ -368,6 +373,7 @@ def cmd_publish(
     platform: str,
     db: str | None,
     config_path: str | None,
+    auto_yes: bool,
 ) -> None:
     """Publish a NixNote2 note to a blog platform as a draft.
 
@@ -386,7 +392,8 @@ def cmd_publish(
 
         with open_browser(config) as driver:
             result = _publish_with_login_retry(
-                str(lid), driver, config, db_path, OUTPUT_DIR
+                str(lid), driver, config, db_path, OUTPUT_DIR,
+                create_missing_columns=auto_yes,
             )
 
     except NotLoggedInError:
@@ -448,6 +455,7 @@ def _publish_with_login_retry(
     config: dict,
     db_path: Path,
     output_dir: Path,
+    create_missing_columns: bool = False,
 ) -> PublishResult:
     """Run publish_to_csdn(); on NotLoggedInError, navigate to login and retry once.
 
@@ -465,12 +473,12 @@ def _publish_with_login_retry(
     Returns:
         PublishResult with draft_url and any failed_images.
     """
-    # Phase 9: pass interactive flag so _set_categories() knows whether to prompt.
     # sys.stdin.isatty() is False when called from Claude Code skill (no TTY).
     is_interactive = sys.stdin.isatty()
     try:
         return publish_to_csdn(lid, driver, config, db_path, output_dir,
-                               interactive=is_interactive)
+                               interactive=is_interactive,
+                               create_missing_columns=create_missing_columns)
     except NotLoggedInError:
         _err.print("CSDN 会话已过期，正在导航到登录页面...")
         driver.get("https://csdn.net/login")
@@ -482,7 +490,8 @@ def _publish_with_login_retry(
             raise NotLoggedInError("csdn")  # user cancelled login — abort, do not retry
         # Retry once after login
         return publish_to_csdn(lid, driver, config, db_path, output_dir,
-                               interactive=is_interactive)
+                               interactive=is_interactive,
+                               create_missing_columns=create_missing_columns)
 
 if __name__ == "__main__":
     cli()
