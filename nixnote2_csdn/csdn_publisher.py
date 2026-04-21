@@ -457,12 +457,11 @@ def _set_categories(
                         driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
                     )
                     driver.execute_script("arguments[0].click()", new_btn)
-                    time.sleep(0.5)
-                    # Confirm input appeared, then type via ActionChains (avoids send_keys
-                    # on volatile contenteditable span which crashes ChromeDriver — UAT finding)
-                    find(driver, csdn_cfg["new_category_input"],
-                         selector_key="new_category_input")
-                    ActionChains(driver).send_keys(notebook + Keys.ENTER).perform()
+                    # Wait for contenteditable span to appear and auto-focus.
+                    # Do NOT find/touch the span WebElement — polling or send_keys on it
+                    # crashes ChromeDriver (volatile contenteditable — UAT finding).
+                    time.sleep(1.0)
+                    ActionChains(driver).send_keys(notebook).send_keys(Keys.ENTER).perform()
                     # Wait for new checkbox to appear in DOM (WebDriverWait replaces fixed sleep —
                     # CSDN column creation is async; fixed 1-second sleep is unreliable on slow
                     # connections. TimeoutException here propagates to caller (T-09-06 accepted).
