@@ -554,13 +554,11 @@ def _set_categories(
                         # WebDriverException — the only documented failure modes. There is
                         # no motivation to run blur cleanup on KeyboardInterrupt/SystemExit
                         # (the span would not be open at those points in normal signal flow).
-                        _blur_succeeded = False  # track cleanup outcome for log level selection
                         try:
                             driver.execute_script(
                                 "arguments[0].click()",
                                 driver.find_element(By.TAG_NAME, "body"),
                             )
-                            _blur_succeeded = True
                         except Exception:  # noqa: BLE001
                             pass
                         # Best-effort: new column creation is a one-time setup step.

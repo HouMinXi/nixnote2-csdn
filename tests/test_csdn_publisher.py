@@ -872,7 +872,9 @@ def test_set_categories_auto_yes_skips_prompt():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.WebDriverWait") as mock_wdw, \
          patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+        mock_wdw.return_value.until.return_value = MagicMock()
         _set_categories(mock_driver, csdn_cfg, "NewNotebook",
                         interactive=True, create_missing_columns=True)
 
@@ -899,7 +901,9 @@ def test_set_categories_auto_yes_noninteractive():
 
     with patch("nixnote2_csdn.csdn_publisher.find", return_value=mock_el), \
          patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.WebDriverWait") as mock_wdw, \
          patch("nixnote2_csdn.csdn_publisher.input") as mock_input:
+        mock_wdw.return_value.until.return_value = MagicMock()
         _set_categories(mock_driver, csdn_cfg, "NewNotebook",
                         interactive=False, create_missing_columns=True)
 
@@ -934,7 +938,7 @@ def test_set_categories_match_case_insensitive():
 
 def test_publish_to_csdn_passes_interactive_flag(driver, tmp_path, sample_note, sample_markdown_result):
     """publish_to_csdn(interactive=False) passes interactive=False to _set_categories."""
-    from unittest.mock import MagicMock, patch, call
+    from unittest.mock import MagicMock, patch
 
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
@@ -962,6 +966,40 @@ def test_publish_to_csdn_passes_interactive_flag(driver, tmp_path, sample_note, 
     interactive_value = kw_args.get("interactive", pos_args[3] if len(pos_args) > 3 else None)
     assert interactive_value is False, (
         f"Expected interactive=False, got call_args={mock_set_cats.call_args}"
+    )
+
+
+def test_publish_to_csdn_passes_create_missing_columns_flag(driver, tmp_path, sample_note, sample_markdown_result):
+    """publish_to_csdn(create_missing_columns=True) passes create_missing_columns=True to _set_categories.
+
+    Guards against someone removing create_missing_columns=create_missing_columns from
+    the _set_categories call site in csdn_publisher.py — the CLI integration test covers
+    the full chain, but this test pins the boundary at publish_to_csdn specifically.
+    """
+    from unittest.mock import MagicMock, patch
+
+    with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
+         patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
+         patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
+         patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True), \
+         patch("nixnote2_csdn.csdn_publisher.upload_images",
+               return_value=UploadResult(replacements={}, failed=[])), \
+         patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value="# Hello"), \
+         patch("nixnote2_csdn.csdn_publisher.find"), \
+         patch("nixnote2_csdn.csdn_publisher.pyperclip"), \
+         patch("nixnote2_csdn.csdn_publisher.ActionChains"), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher._set_article_type"), \
+         patch("nixnote2_csdn.csdn_publisher._set_categories") as mock_set_cats:
+        driver.current_url = "https://editor.csdn.net/md/?articleId=99"
+        publish_to_csdn("42", driver, PHASE9_CONFIG, tmp_path / "db.db", tmp_path,
+                        create_missing_columns=True)
+
+    mock_set_cats.assert_called_once()
+    kw_args = mock_set_cats.call_args.kwargs
+    assert kw_args.get("create_missing_columns") is True, (
+        f"Expected create_missing_columns=True, got call_args={mock_set_cats.call_args}"
     )
 
 
