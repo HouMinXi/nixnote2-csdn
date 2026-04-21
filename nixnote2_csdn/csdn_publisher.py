@@ -344,19 +344,29 @@ def _set_categories(
       2. Enumerate existing columns via find_elements(category_checkbox_all).
       3. Case-insensitive match against notebook name.
          - Match found: click the matching checkbox (via category_checkbox_tmpl).
-         - No match, interactive=True: prompt user to create new column.
-           - User confirms 'y': click 新建分类专栏 button, send_keys(name + Enter),
-             find and click the newly created checkbox.
-           - User declines: log warning, skip (panel will be closed in finally).
+         - No match, interactive=True:
+             a. Close panel BEFORE calling input() — keeps Chrome focused so the
+                panel does not auto-dismiss during terminal interaction (UAT finding
+                2026-04-21: input() steals focus, which triggers CSDN panel close).
+             b. Prompt user to create new column.
+             c. User confirms 'y': click 新建分类专栏 inline button (panel is closed,
+                so the inline button triggers the contenteditable span, not a panel
+                re-open); send_keys(name); blur via body click to confirm creation
+                (Enter does NOT confirm on CSDN Vue span — blur does).
+             d. User declines: log warning, skip.
          - No match, interactive=False: log warning, skip immediately.
-      4. Close panel (in finally — always executed, even on exception).
+      4. Close panel in finally (silently no-ops if already closed by step 3a).
 
     Anti-patterns avoided:
-      - For new-column checkbox wait: WebDriverWait(5) replaces fixed sleep (async DOM update).
-      - try/finally ensures panel is always closed on exception (Kimi review HIGH concern).
-      - find_elements uses XPath from config (ROBU-01 — no XPath literals in Python source).
+      - Panel-close before input() prevents focus-loss auto-dismiss (UAT 2026-04-21).
+      - Blur-not-Enter for contenteditable span confirm (Enter ignored by CSDN Vue).
+      - try/except Exception in create_new path blurs span on any exception to
+        prevent partial column name commit or open span intercepting later clicks.
+      - try/finally ensures panel always closed; timeout=3 in finally avoids 10-second
+        blocking wait when panel is already closed (early-close or create_new path),
+        while still providing headroom (>2s) for slow Vue close-button renders.
+      - find_elements uses XPath from config (ROBU-01 — no XPath literals in Python).
       - checkbox already-selected guard via is_selected() before click (idempotency).
-      - Single send_keys(name + Keys.ENTER) call on contenteditable span (blur-race mitigation).
       - Empty notebook guard at function entry: skip gracefully without opening panel.
 
     Args:
@@ -443,6 +453,19 @@ def _set_categories(
                     "非交互模式：跳过专栏分类（Notebook '%s' 无匹配）", notebook
                 )
             else:
+                # Close panel BEFORE input() — input() steals terminal focus, which
+                # triggers CSDN to auto-dismiss the panel (UAT finding 2026-04-21).
+                # Closing first keeps Chrome active so the inline button works after.
+                try:
+                    close_el = find(
+                        driver, csdn_cfg["category_close_btn"],
+                        selector_key="category_close_btn",
+                    )
+                    driver.execute_script("arguments[0].click()", close_el)
+                    time.sleep(0.5)
+                except Exception:  # noqa: BLE001
+                    pass  # panel may have already dismissed — continue
+
                 try:
                     answer = input(
                         f"没有找到与 '{notebook}' 匹配的专栏，是否新建？[y/N] "
@@ -452,45 +475,85 @@ def _set_categories(
                     create_new = False
 
                 if create_new:
-                    # Use regular .click() — triggers full browser event chain so Vue
-                    # properly initializes the contenteditable span (JS click does not).
-                    _log.warning("DEBUG step1: clicking new_btn via regular .click()")
-                    new_btn = find(
-                        driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
-                    )
-                    new_btn.click()
-                    _log.warning("DEBUG step2: sleeping 0.8s for span to appear")
-                    time.sleep(0.8)
-                    _log.warning("DEBUG step3: find span + send_keys")
-                    inp = find(driver, csdn_cfg["new_category_input"],
-                               selector_key="new_category_input")
-                    inp.send_keys(notebook + Keys.ENTER)
-                    _log.warning("DEBUG step3b: send_keys done")
-                    _log.warning("DEBUG step4: waiting 2s for column creation")
-                    time.sleep(2)  # CSDN column creation is async; WebDriverWait with /.. XPath
-                    # crashes ChromeDriver (UAT finding) — plain sleep is safer here
-                    _log.warning("DEBUG step5: clicking new checkbox")
-                    new_selector = csdn_cfg["category_checkbox_tmpl"].format(
-                        category=notebook
-                    )
-                    new_cb = find(driver, new_selector, selector_key="category_checkbox_tmpl")
-                    driver.execute_script("arguments[0].click()", new_cb)
-                    _log.warning("DEBUG step6: done creating column")
-                    time.sleep(0.5)
+                    # Panel is closed — inline button now triggers contenteditable span
+                    # directly (not panel re-open). send_keys(name) then blur via body
+                    # click confirms creation. Enter key is ignored by CSDN Vue span.
+                    try:
+                        # find() is inside try so that SelectorError on add_category_btn
+                        # still enters the blur-cleanup handler (structural gap fix, C3P2).
+                        new_btn = find(
+                            driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
+                        )
+                        # Regular click (not JS) — Vue requires native browser event chain
+                        # to initialize the contenteditable span; JS click skips it.
+                        new_btn.click()
+                        time.sleep(0.8)
+                        inp = find(
+                            driver, csdn_cfg["new_category_input"],
+                            selector_key="new_category_input",
+                        )
+                        inp.send_keys(notebook)
+                        time.sleep(0.3)
+                        # Blur by JS-clicking body confirms the column (Enter does not work).
+                        # JS click bypasses ElementClickInterceptedException from CSDN overlays
+                        # (same pattern used for all other overlay-prone clicks in this file).
+                        driver.execute_script(
+                            "arguments[0].click()",
+                            driver.find_element(By.TAG_NAME, "body"),
+                        )
+                        time.sleep(1.5)
+                        _log.info("专栏 '%s' 新建完成", notebook)
+                    except Exception:
+                        # Blur the Vue contenteditable span before re-raising so that:
+                        # (a) partial text is not silently committed as a permanent CSDN
+                        #     column name on the user's account (F1 — send_keys mid-raise),
+                        # (b) an open span does not intercept subsequent metadata clicks
+                        #     (F3 — new_category_input SelectorError leaves span open).
+                        # Exception (not BaseException): covers SelectorError and
+                        # WebDriverException — the only documented failure modes. There is
+                        # no motivation to run blur cleanup on KeyboardInterrupt/SystemExit
+                        # (the span would not be open at those points in normal signal flow).
+                        _blur_succeeded = False  # track cleanup outcome for log level selection
+                        try:
+                            driver.execute_script(
+                                "arguments[0].click()",
+                                driver.find_element(By.TAG_NAME, "body"),
+                            )
+                            _blur_succeeded = True
+                        except Exception:  # noqa: BLE001
+                            pass
+                        if _blur_succeeded:
+                            # Blur closed the span — manual CSDN cleanup is likely not needed.
+                            _log.warning(
+                                "专栏 '%s' 新建失败（已尝试关闭输入框）— 请确认 CSDN 专栏设置",
+                                notebook,
+                                exc_info=True,
+                            )
+                        else:
+                            # Blur also failed — partial span may remain open on CSDN.
+                            _log.error(
+                                "专栏 '%s' 新建失败且关闭输入框失败 — CSDN 可能留有未完成的"
+                                "输入框或部分专栏名，请手动检查 CSDN 专栏设置",
+                                notebook,
+                                exc_info=True,
+                            )
+                        raise
                 else:
                     _log.warning(
                         "用户跳过专栏分类（Notebook '%s' 无匹配）", notebook
                     )
     finally:
-        # Always close the category panel — prevents DOM leak on exception (Kimi review HIGH)
+        # Always close the category panel — prevents DOM leak on exception (Kimi review HIGH).
+        # timeout=3: panel may already be closed (early-close or create_new path); 3s is
+        # intentionally below the 10s default to avoid blocking on an already-closed panel,
+        # while still providing headroom for slow Vue renders that need >2s to show the button.
         try:
-            _log.warning("DEBUG finally: closing category panel")
             close_el = find(
-                driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn"
+                driver, csdn_cfg["category_close_btn"],
+                selector_key="category_close_btn", timeout=3,
             )
             driver.execute_script("arguments[0].click()", close_el)
             time.sleep(0.5)
-            _log.warning("DEBUG finally: panel closed")
         except Exception:  # noqa: BLE001
             pass  # panel already closed or selector broken — continue
 

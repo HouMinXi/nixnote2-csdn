@@ -714,14 +714,21 @@ def test_set_categories_match_found_clicks_checkbox():
 
     # Should NOT prompt user — match found
     mock_input.assert_not_called()
-    # category_close_btn must be clicked to close panel
-    find_calls = [str(c) for c in __import__("nixnote2_csdn.csdn_publisher", fromlist=["find"]).__dict__]
-    # Verify find_elements was called for enumeration
+    # Verify find_elements was called for column enumeration
     mock_driver.find_elements.assert_called()
+    # category_close_btn JS-clicked in finally block (panel cleanup)
+    mock_driver.execute_script.assert_called()
 
 
 def test_set_categories_no_match_interactive_yes():
-    """_set_categories creates new column when no match and user answers 'y'."""
+    """_set_categories creates new column when no match and user answers 'y'.
+
+    New flow (UAT fix 2026-04-21):
+      1. Panel closed BEFORE input() to prevent focus-loss auto-dismiss.
+      2. input() called → 'y'.
+      3. Inline add_category_btn clicked → contenteditable span → send_keys(name).
+      4. Body click (blur) confirms column creation (Enter ignored by CSDN Vue).
+    """
     from unittest.mock import MagicMock, patch
     from nixnote2_csdn.csdn_publisher import _set_categories
 
@@ -739,10 +746,56 @@ def test_set_categories_no_match_interactive_yes():
 
     # User was prompted
     mock_input.assert_called_once()
-    # new_btn.click() triggered (regular Selenium click for full event chain)
-    mock_el.click.assert_called()
-    # inp.send_keys(notebook + Enter) called to type into the span
-    mock_el.send_keys.assert_called()
+    # inp.send_keys(notebook) called with exact notebook name (not Enter — blur confirms)
+    mock_el.send_keys.assert_called_once_with("NewNotebook")
+    # JS body-click blur was issued (execute_script called — bypass overlay interception)
+    mock_driver.execute_script.assert_called()
+
+
+def test_set_categories_create_new_exception_blurs_and_reraises():
+    """When send_keys raises during create_new, blur is attempted and exception re-raised.
+
+    Guards against regressions where the exception cleanup handler:
+      (a) silently swallows the exception (breaks caller error propagation), or
+      (b) skips the blur (leaves an open contenteditable span intercepting later clicks).
+    """
+    from unittest.mock import MagicMock, patch
+    import pytest
+    from nixnote2_csdn.csdn_publisher import _set_categories
+
+    mock_driver = MagicMock()
+    mock_driver.find_elements.return_value = []  # no existing columns
+    mock_driver.find_element.return_value = MagicMock()  # body element for blur
+
+    csdn_cfg = dict(PHASE9_CONFIG["platforms"]["csdn"])
+
+    broken_inp = MagicMock()
+    broken_inp.send_keys.side_effect = RuntimeError("send_keys failed")
+
+    call_log = []
+
+    def find_side_effect(drv, selector, selector_key="", timeout=10):
+        call_log.append(selector_key)
+        if selector_key == "new_category_input":
+            return broken_inp
+        return MagicMock()
+
+    with patch("nixnote2_csdn.csdn_publisher.find", side_effect=find_side_effect), \
+         patch("nixnote2_csdn.csdn_publisher.time.sleep"), \
+         patch("nixnote2_csdn.csdn_publisher.input", return_value="y"), \
+         patch("nixnote2_csdn.csdn_publisher._log") as mock_log:
+        with pytest.raises(RuntimeError, match="send_keys failed"):
+            _set_categories(mock_driver, csdn_cfg, "NewNotebook", interactive=True)
+
+    # Blur was attempted via JS body-click (execute_script called at least once)
+    assert mock_driver.execute_script.called, "blur not attempted after exception"
+
+    # Either _log.warning (blur succeeded) or _log.error (blur also failed) must be called —
+    # never silent. Check both because mock body-click will succeed (mock default return).
+    assert mock_log.warning.called or mock_log.error.called, \
+        "_log.warning/_log.error not called in exception handler"
+
+    # Exception must not be swallowed — already verified by pytest.raises above.
 
 
 def test_set_categories_no_match_interactive_no():
