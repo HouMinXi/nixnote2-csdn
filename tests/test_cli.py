@@ -109,7 +109,8 @@ def test_publish_platform_default_csdn():
     """nixnote2-pub publish <lid> with no --platform flag defaults to csdn (D-01d)."""
     runner = CliRunner(mix_stderr=False)
 
-    def fake_publish(lid, driver, config, db_path, output_dir, interactive=True):
+    def fake_publish(lid, driver, config, db_path, output_dir, interactive=True,
+                     create_missing_columns=False):
         return PublishResult(draft_url="https://editor.csdn.net/md/?articleId=1", title="T")
 
     with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
