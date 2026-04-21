@@ -71,6 +71,8 @@ _CSDN_SKIP_KEYS: frozenset[str] = frozenset({
     "new_category_input",             # ephemeral: only appears after 新建分类专栏 click,
                                       # disappears on blur — testing creates unwanted column (A5)
     "category_checkbox_all",          # enumeration key: no fixed element to verify presence
+    "create_column_btn",              # inside overlay panel — panel must be open first,
+                                      # and clicking would trigger new-column creation (side effect)
 })
 
 

@@ -495,14 +495,22 @@ def _set_categories(
                             driver, csdn_cfg["category_close_btn"],
                             selector_key="category_close_btn",
                         )
-                        # Click 2: trigger new-column creation inside the open panel.
-                        # find() does a fresh WebDriverWait — returns a live element in the
-                        # current DOM state (no staleness from click 1's element reference).
+                        # Click 2: click "新建分类专栏" button INSIDE the open overlay panel
+                        # (div.tag__options-content) — confirmed DOM inspection 2026-04-21.
+                        # Different from click 1: add_category_btn opens the overlay;
+                        # create_column_btn is the button INSIDE the overlay that triggers
+                        # the contenteditable span for new column name input.
                         # Regular click (not JS) — Vue requires native browser event chain
                         # to initialize the contenteditable span; JS click skips it.
+                        # Falls back to add_category_btn for old configs without this key.
+                        _click2_key = (
+                            "create_column_btn"
+                            if "create_column_btn" in csdn_cfg
+                            else "add_category_btn"
+                        )
                         find(
-                            driver, csdn_cfg["add_category_btn"],
-                            selector_key="add_category_btn",
+                            driver, csdn_cfg[_click2_key],
+                            selector_key=_click2_key,
                         ).click()
                         time.sleep(0.8)
                         inp = find(
