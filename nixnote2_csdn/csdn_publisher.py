@@ -452,33 +452,20 @@ def _set_categories(
                     create_new = False
 
                 if create_new:
-                    _log.warning("DEBUG step1: clicking new_btn via JS")
+                    # Use regular .click() — triggers full browser event chain so Vue
+                    # properly initializes the contenteditable span (JS click does not).
+                    _log.warning("DEBUG step1: clicking new_btn via regular .click()")
                     new_btn = find(
                         driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
                     )
-                    driver.execute_script("arguments[0].click()", new_btn)
-                    _log.warning("DEBUG step2: sleeping 0.5s then JS input simulation")
-                    time.sleep(0.5)
-                    # ActionChains.send_keys doesn't trigger Vue's input handlers on
-                    # contenteditable span. Use JavaScript to set textContent + dispatch
-                    # input/keydown events that Vue listens to.
-                    result = driver.execute_script(
-                        "var s=document.querySelector"
-                        "('span.tag__name[contenteditable]');"
-                        "if(!s){return 'NO_SPAN';}"
-                        "s.focus();"
-                        # execCommand properly triggers Vue's input event chain on contenteditable
-                        "document.execCommand('selectAll',false,null);"
-                        "document.execCommand('insertText',false,arguments[0]);"
-                        "s.dispatchEvent(new KeyboardEvent('keydown',"
-                        "{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));"
-                        "s.dispatchEvent(new KeyboardEvent('keyup',"
-                        "{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));"
-                        "return 'OK';",
-                        notebook,
-                    )
-                    _log.warning("DEBUG step2b: JS input result=%s", result)
-                    _log.warning("DEBUG step3: (ActionChains replaced by JS)")
+                    new_btn.click()
+                    _log.warning("DEBUG step2: sleeping 0.8s for span to appear")
+                    time.sleep(0.8)
+                    _log.warning("DEBUG step3: find span + send_keys")
+                    inp = find(driver, csdn_cfg["new_category_input"],
+                               selector_key="new_category_input")
+                    inp.send_keys(notebook + Keys.ENTER)
+                    _log.warning("DEBUG step3b: send_keys done")
                     _log.warning("DEBUG step4: waiting 2s for column creation")
                     time.sleep(2)  # CSDN column creation is async; WebDriverWait with /.. XPath
                     # crashes ChromeDriver (UAT finding) — plain sleep is safer here
