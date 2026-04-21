@@ -457,18 +457,27 @@ def _set_categories(
                         driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
                     )
                     driver.execute_script("arguments[0].click()", new_btn)
-                    _log.warning("DEBUG step2: sleeping 0.5s then JS-focus span")
+                    _log.warning("DEBUG step2: sleeping 0.5s then JS input simulation")
                     time.sleep(0.5)
-                    # JS click doesn't trigger Vue's focus chain; explicitly focus the span
-                    focused = driver.execute_script(
+                    # ActionChains.send_keys doesn't trigger Vue's input handlers on
+                    # contenteditable span. Use JavaScript to set textContent + dispatch
+                    # input/keydown events that Vue listens to.
+                    result = driver.execute_script(
                         "var s=document.querySelector"
                         "('span.tag__name[contenteditable]');"
-                        "if(s){s.focus();return true;}return false;"
+                        "if(!s){return 'NO_SPAN';}"
+                        "s.focus();"
+                        "s.textContent=arguments[0];"
+                        "s.dispatchEvent(new Event('input',{bubbles:true}));"
+                        "s.dispatchEvent(new KeyboardEvent('keydown',"
+                        "{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));"
+                        "s.dispatchEvent(new KeyboardEvent('keyup',"
+                        "{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));"
+                        "return 'OK';",
+                        notebook,
                     )
-                    _log.warning("DEBUG step2b: span focused=%s", focused)
-                    time.sleep(0.3)
-                    _log.warning("DEBUG step3: ActionChains send_keys")
-                    ActionChains(driver).send_keys(notebook).send_keys(Keys.ENTER).perform()
+                    _log.warning("DEBUG step2b: JS input result=%s", result)
+                    _log.warning("DEBUG step3: (ActionChains replaced by JS)")
                     _log.warning("DEBUG step4: waiting 2s for column creation")
                     time.sleep(2)  # CSDN column creation is async; WebDriverWait with /.. XPath
                     # crashes ChromeDriver (UAT finding) — plain sleep is safer here
