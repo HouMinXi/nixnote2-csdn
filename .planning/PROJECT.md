@@ -32,11 +32,11 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ `nixnote2-pub check-selectors` subcommand: 4-state machine tests editor + metadata panel + tag/category dialogs — Phase 8
 - ✓ publish_to_csdn() cleans up editor tab on failure (Escape + close + switch_to origin) — Phase 8 UAT gap closure
 - ✓ `nixnote2-pub` CLI main guard fixed (was no-op due to missing `__main__` guard) — Phase 8 UAT
+- ✓ CSDN article type field (原创/转载/翻译) auto-selected from config.yaml, per-notebook override supported — Phase 9
+- ✓ CSDN specialist column selected dynamically from note Notebook (case-insensitive match, new column creation with CLI prompt) — Phase 9
 
 ### Active
 
-- [ ] CSDN article type field (原创/转载/翻译) set during publish metadata — v1.1
-- [ ] CSDN specialist column categories selected/created dynamically from note Notebook — v1.1
 - [ ] User-facing README with install steps, config.yaml reference, usage guide — v1.1
 
 ### Out of Scope
@@ -110,4 +110,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-20 — Phase 8 complete (selector stability + check-selectors)*
+*Last updated: 2026-04-21 — Phase 9 complete (article type + dynamic category matching)*
