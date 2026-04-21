@@ -467,12 +467,13 @@ def _set_categories(
                         "('span.tag__name[contenteditable]');"
                         "if(!s){return 'NO_SPAN';}"
                         "s.focus();"
-                        "s.textContent=arguments[0];"
-                        "s.dispatchEvent(new Event('input',{bubbles:true}));"
+                        # execCommand properly triggers Vue's input event chain on contenteditable
+                        "document.execCommand('selectAll',false,null);"
+                        "document.execCommand('insertText',false,arguments[0]);"
                         "s.dispatchEvent(new KeyboardEvent('keydown',"
-                        "{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));"
+                        "{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));"
                         "s.dispatchEvent(new KeyboardEvent('keyup',"
-                        "{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));"
+                        "{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));"
                         "return 'OK';",
                         notebook,
                     )
