@@ -461,14 +461,13 @@ def _set_categories(
                     time.sleep(1.0)
                     _log.warning("DEBUG step3: ActionChains send_keys")
                     ActionChains(driver).send_keys(notebook).send_keys(Keys.ENTER).perform()
-                    _log.warning("DEBUG step4: waiting for new checkbox")
+                    _log.warning("DEBUG step4: waiting 2s for column creation")
+                    time.sleep(2)  # CSDN column creation is async; WebDriverWait with /.. XPath
+                    # crashes ChromeDriver (UAT finding) — plain sleep is safer here
+                    _log.warning("DEBUG step5: clicking new checkbox")
                     new_selector = csdn_cfg["category_checkbox_tmpl"].format(
                         category=notebook
                     )
-                    WebDriverWait(driver, 5).until(
-                        EC.presence_of_element_located((By.XPATH, new_selector))
-                    )
-                    _log.warning("DEBUG step5: clicking new checkbox")
                     new_cb = find(driver, new_selector, selector_key="category_checkbox_tmpl")
                     driver.execute_script("arguments[0].click()", new_cb)
                     _log.warning("DEBUG step6: done creating column")
