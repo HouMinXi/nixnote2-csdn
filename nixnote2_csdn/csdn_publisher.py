@@ -457,8 +457,16 @@ def _set_categories(
                         driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
                     )
                     driver.execute_script("arguments[0].click()", new_btn)
-                    _log.warning("DEBUG step2: sleeping 1s")
-                    time.sleep(1.0)
+                    _log.warning("DEBUG step2: sleeping 0.5s then JS-focus span")
+                    time.sleep(0.5)
+                    # JS click doesn't trigger Vue's focus chain; explicitly focus the span
+                    focused = driver.execute_script(
+                        "var s=document.querySelector"
+                        "('span.tag__name[contenteditable]');"
+                        "if(s){s.focus();return true;}return false;"
+                    )
+                    _log.warning("DEBUG step2b: span focused=%s", focused)
+                    time.sleep(0.3)
                     _log.warning("DEBUG step3: ActionChains send_keys")
                     ActionChains(driver).send_keys(notebook).send_keys(Keys.ENTER).perform()
                     _log.warning("DEBUG step4: waiting 2s for column creation")
