@@ -407,7 +407,14 @@ def _set_categories(
     # Phase 9: if category_checkbox_all key is absent, fall back to legacy static categories
     # (backward-compatible: old config without Phase 9 keys still works via deprecated path)
     if "category_checkbox_all" not in csdn_cfg:
-        # Legacy path: static categories list (deprecated; Phase 9 replaces this)
+        # Legacy path: static categories list (deprecated; Phase 9 replaces this).
+        # create_missing_columns has no effect here — dynamic column creation requires
+        # the Phase 9 category_checkbox_all key. Add that key to config to enable --yes.
+        if create_missing_columns:
+            _log.warning(
+                "create_missing_columns=True (--yes) 对旧版 config 无效："
+                " 需先在 config.yaml 中添加 category_checkbox_all 键以启用动态专栏匹配。"
+            )
         categories = csdn_cfg.get("categories", [])
         if not categories:
             return

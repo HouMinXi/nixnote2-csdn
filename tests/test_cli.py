@@ -272,6 +272,35 @@ def test_login_retry_on_success():
     assert url in result.stdout
 
 
+def test_publish_yes_flag_survives_login_retry():
+    """--yes (create_missing_columns=True) is forwarded to BOTH publish_to_csdn calls
+    in _publish_with_login_retry — the initial attempt and the retry after login (D-03d).
+    """
+    runner = CliRunner(mix_stderr=False)
+    mock_driver = MagicMock()
+    url = "https://editor.csdn.net/md/?articleId=42"
+    captured: list[dict] = []
+
+    def fake_publish(lid, driver, config, db_path, output_dir, interactive=True,
+                     create_missing_columns=False):
+        captured.append({"create_missing_columns": create_missing_columns})
+        if len(captured) == 1:
+            raise NotLoggedInError("csdn")
+        return PublishResult(draft_url=url, title="T")
+
+    with patch("nixnote2_csdn.cli.load_config", return_value=MINIMAL_CONFIG), \
+         patch("nixnote2_csdn.cli.resolve_db_path", return_value="/tmp/n.db"), \
+         patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
+         patch("nixnote2_csdn.cli.publish_to_csdn", side_effect=fake_publish):
+        mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
+        mock_browser.return_value.__exit__ = MagicMock(return_value=False)
+        result = runner.invoke(cli, ["publish", "42", "--yes"], input="\n")
+    assert result.exit_code == 0, result.output
+    assert len(captured) == 2, "Expected exactly 2 publish_to_csdn calls (initial + retry)"
+    assert captured[0]["create_missing_columns"] is True, "Initial call must have create_missing_columns=True"
+    assert captured[1]["create_missing_columns"] is True, "Retry call must also have create_missing_columns=True"
+
+
 # ---------------------------------------------------------------------------
 # D-05d: --db flag
 # ---------------------------------------------------------------------------

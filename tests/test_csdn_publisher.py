@@ -749,12 +749,8 @@ def test_set_categories_no_match_interactive_yes():
 
     call_order: list[str] = []
 
-    original_execute_script = mock_driver.execute_script.side_effect
-
     def track_execute_script(*args, **kwargs):
         call_order.append("execute_script")
-        if original_execute_script:
-            return original_execute_script(*args, **kwargs)
 
     mock_driver.execute_script.side_effect = track_execute_script
 
