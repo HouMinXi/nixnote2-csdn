@@ -458,12 +458,11 @@ def _set_categories(
                     )
                     driver.execute_script("arguments[0].click()", new_btn)
                     time.sleep(0.5)
-                    # Single send_keys call — element disappears on blur (Pitfall 1)
-                    input_el = find(
-                        driver, csdn_cfg["new_category_input"],
-                        selector_key="new_category_input",
-                    )
-                    input_el.send_keys(notebook + Keys.ENTER)
+                    # Confirm input appeared, then type via ActionChains (avoids send_keys
+                    # on volatile contenteditable span which crashes ChromeDriver — UAT finding)
+                    find(driver, csdn_cfg["new_category_input"],
+                         selector_key="new_category_input")
+                    ActionChains(driver).send_keys(notebook + Keys.ENTER).perform()
                     # Wait for new checkbox to appear in DOM (WebDriverWait replaces fixed sleep —
                     # CSDN column creation is async; fixed 1-second sleep is unreliable on slow
                     # connections. TimeoutException here propagates to caller (T-09-06 accepted).
