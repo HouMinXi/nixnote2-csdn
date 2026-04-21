@@ -73,7 +73,7 @@ platforms:
     # Confirmed via live DOM inspection 2026-04-21 (09-CONTEXT.md D-05)
     # Element appears only after 新建分类专栏 button click; disappears on blur.
     # Cannot be tested in check-selectors without side effects — in _CSDN_SKIP_KEYS.
-    new_category_input: "//div[@id='tagList']//span[@contenteditable='true' and contains(@class,'tag__name')]"
+    new_category_input: "//span[@contenteditable='true' and contains(@class,'tag__name')]"
 
     # Phase 9: Article type label template (META-02)
     # {type} is substituted at runtime with article_type value (原创/转载/翻译)

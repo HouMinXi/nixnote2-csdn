@@ -452,10 +452,11 @@ def _set_categories(
                     create_new = False
 
                 if create_new:
-                    # Click 新建分类专栏 to trigger contenteditable input
-                    find(
+                    # Click 新建分类专栏 to trigger contenteditable input (JS click — AI bubble)
+                    new_btn = find(
                         driver, csdn_cfg["add_category_btn"], selector_key="add_category_btn"
-                    ).click()
+                    )
+                    driver.execute_script("arguments[0].click()", new_btn)
                     time.sleep(0.5)
                     # Single send_keys call — element disappears on blur (Pitfall 1)
                     input_el = find(
