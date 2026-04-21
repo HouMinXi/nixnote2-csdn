@@ -684,17 +684,17 @@ comes from config.yaml (user-written, trusted). No injection risk.
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Article type radio already-selected guard (Pitfall 3)**
    - What we know: DOM has `<label for="original">` — suggests radio input semantics
    - What's unclear: Does clicking an already-selected radio label toggle it off in CSDN's custom component?
-   - Recommendation: UAT-01 covers this. If issue found in UAT, add pre-click state check.
+   - RESOLVED: Deferred to UAT-01. No pre-click state check in Phase 9 code; if UAT finds toggle issue, add guard in a follow-up fix.
 
 2. **CSDN column value normalization on creation**
    - What we know: After Enter in contenteditable span, span becomes `contenteditable="false"` with the typed value
    - What's unclear: Does CSDN trim whitespace or normalize case in the checkbox `value` after creation?
-   - Recommendation: UAT-05 covers this. Test with "Python" notebook name specifically.
+   - RESOLVED: Deferred to UAT-05. Test with "Python" notebook specifically; if normalization found, update matching logic.
 
 ---
 
