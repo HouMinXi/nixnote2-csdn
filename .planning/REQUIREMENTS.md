@@ -50,8 +50,8 @@ Requirements for publish quality and documentation milestone.
 
 ### CSDN 元数据（META）
 
-- [ ] **META-01**: 发布时根据笔记所属 Notebook 名称自动匹配或新建 CSDN 专栏分类（不再写死 config.yaml）
-- [ ] **META-02**: 发布时可设置文章类型（原创/转载/翻译），默认原创，支持 config.yaml 配置
+- [x] **META-01**: 发布时根据笔记所属 Notebook 名称自动匹配或新建 CSDN 专栏分类（不再写死 config.yaml）
+- [x] **META-02**: 发布时可设置文章类型（原创/转载/翻译），默认原创，支持 config.yaml 配置
 
 ### 发布稳定性（STAB）
 
@@ -60,9 +60,9 @@ Requirements for publish quality and documentation milestone.
 
 ### 文档（DOC）
 
-- [ ] **DOC-01**: README.md 包含安装步骤与前置条件（Chrome debug 模式、ChromeDriver）
-- [ ] **DOC-02**: README.md 包含 config.yaml 完整字段说明（visibility 可选值、categories 用法等）
-- [ ] **DOC-03**: README.md 包含 `/nixnote2-export` skill 使用方法与发布流程说明
+- [x] **DOC-01**: README.md 包含安装步骤与前置条件（Chrome debug 模式、ChromeDriver）
+- [x] **DOC-02**: README.md 包含 config.yaml 完整字段说明（visibility 可选值、categories 用法等）
+- [x] **DOC-03**: README.md 包含 `/nixnote2-export` skill 使用方法与发布流程说明
 
 > **v1.1 fixes (already shipped, not in roadmap):**
 > - ✓ CENH-01 (promoted from v2): Auto-generate article summary from Markdown content — merged 2026-04-20
@@ -128,11 +128,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROBU-03 | Phase 1: Note Extraction | Complete |
 | STAB-01 | Phase 8: Selector Stability and Error Clarity | Complete |
 | STAB-02 | Phase 8: Selector Stability and Error Clarity | Complete |
-| META-01 | Phase 9: Publish Metadata Completeness | Pending |
-| META-02 | Phase 9: Publish Metadata Completeness | Pending |
-| DOC-01 | Phase 10: User Documentation | Pending |
-| DOC-02 | Phase 10: User Documentation | Pending |
-| DOC-03 | Phase 10: User Documentation | Pending |
+| META-01 | Phase 9: Publish Metadata Completeness | Complete |
+| META-02 | Phase 9: Publish Metadata Completeness | Complete |
+| DOC-01 | Phase 10: User Documentation | Complete |
+| DOC-02 | Phase 10: User Documentation | Complete |
+| DOC-03 | Phase 10: User Documentation | Complete |
 
 **Coverage:**
 - v1.0 requirements: 18 total (PUBL-02, PUBL-03 deferred to v2)
@@ -143,4 +143,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-04-17*
-*Last updated: 2026-04-20 after v1.1 roadmap creation*
+*Last updated: 2026-04-21 — v1.1 complete, all requirements validated*

@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: CSDN 发布质量提升
-status: executing
-stopped_at: Completed 08-02-PLAN.md (check-selectors subcommand)
-last_updated: "2026-04-21T06:50:18.026Z"
+status: complete
+stopped_at: Milestone v1.1 archived — all 10 phases complete
+last_updated: "2026-04-21T15:30:00.000Z"
 last_activity: 2026-04-21
 progress:
   total_phases: 10
@@ -21,24 +21,24 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-20)
 
 **Core value:** One command turns a NixNote2 note into a published blog post with all images intact on the platform's CDN
-**Current focus:** Phase 10 — user-documentation
+**Current focus:** v1.1 complete — awaiting v2 milestone definition
 
 ## Current Position
 
-Phase: 10
-Plan: Not started
-Status: Executing Phase 10
+Phase: N/A — milestone complete
+Plan: N/A
+Status: v1.1 archived — git tag v1.1 created
 Last activity: 2026-04-21
 
-Progress (v1.1): [                    ] 0/3 phases complete
+Progress (v1.1): [████████████████████] 10/10 phases complete
 
 ## Milestone v1.1 Phase Summary
 
 | Phase | Name | Requirements | Status |
 |-------|------|--------------|--------|
 | 8 | Selector Stability and Error Clarity | STAB-01, STAB-02 | Complete |
-| 9 | Publish Metadata Completeness | META-01, META-02 | Discuss complete — ready to plan |
-| 10 | User Documentation | DOC-01, DOC-02, DOC-03 | Not started |
+| 9 | Publish Metadata Completeness | META-01, META-02 | Complete |
+| 10 | User Documentation | DOC-01, DOC-02, DOC-03 | Complete |
 
 ## Performance Metrics
 
