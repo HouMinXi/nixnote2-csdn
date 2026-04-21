@@ -34,10 +34,11 @@ One command turns a NixNote2 note into a published blog post with all images int
 - ✓ `nixnote2-pub` CLI main guard fixed (was no-op due to missing `__main__` guard) — Phase 8 UAT
 - ✓ CSDN article type field (原创/转载/翻译) auto-selected from config.yaml, per-notebook override supported — Phase 9
 - ✓ CSDN specialist column selected dynamically from note Notebook (case-insensitive match, new column creation with CLI prompt) — Phase 9
+- ✓ User-facing README with install steps, config.yaml reference, CLI usage, troubleshooting — Phase 10
 
 ### Active
 
-- [ ] User-facing README with install steps, config.yaml reference, usage guide — v1.1
+(none — v1.1 complete)
 
 ### Out of Scope
 
@@ -110,4 +111,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-21 — Phase 9 complete (article type + dynamic category matching)*
+*Last updated: 2026-04-21 — v1.1 complete (Phase 10: README, tag fix, best-effort column creation, draft URL timing)*
