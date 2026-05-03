@@ -1,6 +1,8 @@
 """Chrome WebDriver session management for blog publishing (ROBU-01, ROBU-02)."""
 
+import errno
 import logging
+import os
 import shutil
 import tempfile
 from contextlib import contextmanager
@@ -17,6 +19,86 @@ from selenium.webdriver.support.wait import WebDriverWait
 from nixnote2_csdn.models import SelectorError
 
 _log = logging.getLogger(__name__)
+
+
+def _clean_singleton_lock(profile_path: Path) -> None:
+    """Remove stale Chrome SingletonLock or raise if live Chrome owns it.
+
+    Chrome creates a SingletonLock symlink in the profile directory pointing
+    to "hostname-PID". If Chrome crashes, the symlink persists and blocks
+    subsequent launches. This function detects and cleans stale locks.
+
+    Args:
+        profile_path: Chrome user-data-dir path containing the potential lock.
+
+    Raises:
+        RuntimeError: A live Chrome process owns the lock -- user must close
+            Chrome or use attach mode.
+    """
+    lock_path = profile_path / "SingletonLock"
+    if not (os.path.islink(str(lock_path)) or lock_path.exists()):
+        return
+
+    try:
+        target = os.readlink(str(lock_path))
+    except OSError as exc:
+        _log.warning(
+            "Cannot read SingletonLock symlink (%s) — skipping cleanup", exc
+        )
+        return
+
+    # Parse PID from symlink target: format is "hostname-PID"
+    try:
+        pid = int(target.rsplit("-", 1)[-1])
+    except (ValueError, IndexError):
+        _log.warning(
+            "SingletonLock target %r has unexpected format — removing",
+            target,
+        )
+        lock_path.unlink(missing_ok=True)
+        return
+
+    # Check if PID is alive
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        # PID dead — stale lock
+        lock_path.unlink(missing_ok=True)
+        _log.warning("Removed stale SingletonLock (PID %d dead)", pid)
+        return
+    except OSError as exc:
+        if exc.errno == errno.ESRCH:
+            lock_path.unlink(missing_ok=True)
+            _log.warning("Removed stale SingletonLock (PID %d dead)", pid)
+            return
+        # EPERM means process exists but we can't signal it — treat as alive
+        pass
+
+    # PID is alive — check if it's actually Chrome
+    try:
+        with open(f"/proc/{pid}/comm", encoding="utf-8") as f:
+            proc_name = f.read().strip()
+    except OSError:
+        _log.warning(
+            "Cannot read /proc/%d/comm — assuming non-Chrome, removing lock",
+            pid,
+        )
+        lock_path.unlink(missing_ok=True)
+        return
+
+    if proc_name.startswith(("chrome", "chromium", "google-chr")):
+        raise RuntimeError(
+            f"Chrome (PID {pid}) is already using profile {profile_path}. "
+            f"Close it first or use attach mode."
+        )
+
+    # PID alive but not Chrome — stale lock from a different process
+    lock_path.unlink(missing_ok=True)
+    _log.warning(
+        "Removed stale SingletonLock (PID %d is %s, not Chrome)",
+        pid,
+        proc_name,
+    )
 
 
 def _create_driver(config: dict) -> webdriver.Chrome:
@@ -45,6 +127,14 @@ def _create_driver(config: dict) -> webdriver.Chrome:
     # Guard: Service("") raises FileNotFoundError — use None to trigger Selenium Manager (Pitfall 2)
     service = webdriver.chrome.service.Service(svc_path) if svc_path else None
 
+    # Parse debug port from config (DeepSeek review: port configurability)
+    debug_addr = browser.get("debugger_address", "127.0.0.1:9222")
+    if debug_addr:
+        _, debug_port = debug_addr.rsplit(":", 1)
+    else:
+        debug_port = "9222"
+    debug_port_arg = f"--remote-debugging-port={debug_port}"
+
     if browser["mode"] == "attach":
         options.add_experimental_option("debuggerAddress", browser["debugger_address"])
         driver = (
@@ -58,9 +148,10 @@ def _create_driver(config: dict) -> webdriver.Chrome:
         if chrome_profile_dir:
             # D-03c: persistent profile — CSDN login cookies survive across CLI sessions
             profile_path = Path(chrome_profile_dir).expanduser()
-            profile_path.mkdir(parents=True, exist_ok=True)
+            profile_path.mkdir(mode=0o700, parents=True, exist_ok=True)
+            _clean_singleton_lock(profile_path)
             options.add_argument(f"--user-data-dir={profile_path}")
-            options.add_argument("--remote-debugging-port=9222")
+            options.add_argument(debug_port_arg)
             driver = (
                 webdriver.Chrome(service=service, options=options)
                 if service
@@ -71,7 +162,7 @@ def _create_driver(config: dict) -> webdriver.Chrome:
             # Legacy: ephemeral temp profile (backward compatible with old config.yaml)
             tmp_profile = tempfile.mkdtemp(prefix="chrome-nixnote2-")
             options.add_argument(f"--user-data-dir={tmp_profile}")
-            options.add_argument("--remote-debugging-port=9222")
+            options.add_argument(debug_port_arg)
             try:
                 driver = (
                     webdriver.Chrome(service=service, options=options)
