@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-04-20)
 Phase: N/A — milestone complete
 Plan: N/A
 Status: v1.1 archived — git tag v1.1 created
-Last activity: 2026-04-21
+Last activity: 2026-05-04 - Completed quick task 260503-x01: Fix Chrome debug profile
 
 Progress (v1.1): [████████████████████] 10/10 phases complete
 
@@ -144,6 +144,12 @@ None yet.
 ### Blockers/Concerns
 
 None.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 260503-x01 | Fix Chrome debug profile: port configurability, SingletonLock cleanup, dir permissions, deduplicate port string | 2026-05-04 | 083a8b9 | [260503-x01-fix-chrome-debug-profile-port-configurab](./quick/260503-x01-fix-chrome-debug-profile-port-configurab/) |
 
 ## Deferred Items
 
