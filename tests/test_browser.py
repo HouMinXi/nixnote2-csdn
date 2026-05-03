@@ -1,12 +1,19 @@
 """Tests for Chrome WebDriver session management (ROBU-01, ROBU-02)."""
 
 import logging
-from unittest.mock import MagicMock, patch
+import os
+from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
 from selenium.common.exceptions import TimeoutException, WebDriverException
 
-from nixnote2_csdn.browser import _create_driver, check_login, find, open_browser
+from nixnote2_csdn.browser import (
+    _clean_singleton_lock,
+    _create_driver,
+    check_login,
+    find,
+    open_browser,
+)
 from nixnote2_csdn.models import NotLoggedInError, SelectorError
 
 
@@ -271,3 +278,211 @@ def test_find_selector_key_defaults_to_empty():
         with pytest.raises(SelectorError) as exc_info:
             find(driver, "//div")  # no selector_key argument
     assert exc_info.value.selector_key == ""
+
+
+# ---------------------------------------------------------------------------
+# Port parsing tests (DeepSeek review: port configurability)
+# ---------------------------------------------------------------------------
+
+PERSISTENT_LAUNCH_CONFIG = {
+    "browser": {
+        "mode": "launch",
+        "debugger_address": "127.0.0.1:9222",
+        "service_location": "",
+        "stealth_js_path": "",
+        "chrome_profile_dir": "~/.config/chrome-nixnote2-profile",
+    },
+}
+
+
+def test_create_driver_launch_parses_port_from_config():
+    """Port parsed from browser.debugger_address — not hardcoded 9222."""
+    config = {
+        "browser": {
+            "mode": "launch",
+            "debugger_address": "127.0.0.1:9223",
+            "service_location": "",
+            "stealth_js_path": "",
+            "chrome_profile_dir": "~/.config/chrome-nixnote2-profile",
+        },
+    }
+    mock_driver = MagicMock()
+    captured_options = []
+
+    def capture_chrome(*args, **kwargs):
+        opts = kwargs.get("options") or (args[0] if args else None)
+        if opts is not None:
+            captured_options.append(opts)
+        return mock_driver
+
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
+         patch("nixnote2_csdn.browser._clean_singleton_lock"):
+        _create_driver(config)
+
+    assert captured_options, "webdriver.Chrome was not called with options"
+    args_list = captured_options[0].arguments
+    assert any("--remote-debugging-port=9223" in a for a in args_list), \
+        f"Expected port 9223 in args, got: {args_list}"
+    assert not any("--remote-debugging-port=9222" in a for a in args_list), \
+        "Hardcoded 9222 should not appear when config says 9223"
+
+
+def test_create_driver_launch_port_fallback_9222():
+    """Empty debugger_address falls back to port 9222."""
+    config = {
+        "browser": {
+            "mode": "launch",
+            "debugger_address": "",
+            "service_location": "",
+            "stealth_js_path": "",
+        },
+    }
+    mock_driver = MagicMock()
+    captured_options = []
+
+    def capture_chrome(*args, **kwargs):
+        opts = kwargs.get("options") or (args[0] if args else None)
+        if opts is not None:
+            captured_options.append(opts)
+        return mock_driver
+
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
+         patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"):
+        _create_driver(config)
+
+    assert captured_options, "webdriver.Chrome was not called with options"
+    args_list = captured_options[0].arguments
+    assert any("--remote-debugging-port=9222" in a for a in args_list), \
+        f"Expected fallback port 9222 in args, got: {args_list}"
+
+
+# ---------------------------------------------------------------------------
+# _clean_singleton_lock tests (DeepSeek review: stale lock cleanup)
+# ---------------------------------------------------------------------------
+
+
+def test_clean_singleton_lock_removes_stale(tmp_path, caplog):
+    """Stale SingletonLock (dead PID) is removed with warning."""
+    lock = tmp_path / "SingletonLock"
+    lock.symlink_to("myhost-99999")
+
+    with patch("nixnote2_csdn.browser.os.kill", side_effect=ProcessLookupError), \
+         caplog.at_level(logging.WARNING, logger="nixnote2_csdn.browser"):
+        _clean_singleton_lock(tmp_path)
+
+    assert not lock.exists(), "Stale lock should be removed"
+    assert any("99999" in r.message for r in caplog.records), \
+        "Warning should mention PID 99999"
+
+
+def test_clean_singleton_lock_raises_on_live_chrome(tmp_path):
+    """Live Chrome owning SingletonLock raises RuntimeError."""
+    lock = tmp_path / "SingletonLock"
+    lock.symlink_to("myhost-1234")
+
+    m_open = mock_open(read_data="chrome\n")
+    with patch("nixnote2_csdn.browser.os.kill"), \
+         patch("builtins.open", m_open):
+        with pytest.raises(RuntimeError, match="already using profile"):
+            _clean_singleton_lock(tmp_path)
+
+
+def test_clean_singleton_lock_removes_if_not_chrome(tmp_path, caplog):
+    """Lock held by non-Chrome PID is removed (stale from another process)."""
+    lock = tmp_path / "SingletonLock"
+    lock.symlink_to("myhost-1234")
+
+    m_open = mock_open(read_data="python3\n")
+    with patch("nixnote2_csdn.browser.os.kill"), \
+         patch("builtins.open", m_open), \
+         caplog.at_level(logging.WARNING, logger="nixnote2_csdn.browser"):
+        _clean_singleton_lock(tmp_path)
+
+    assert not lock.exists(), "Non-Chrome lock should be removed"
+    assert any("python3" in r.message for r in caplog.records)
+
+
+def test_clean_singleton_lock_noop_when_no_lock(tmp_path):
+    """No SingletonLock file — function is a no-op."""
+    # Should not raise or crash
+    _clean_singleton_lock(tmp_path)
+    # No files created or removed
+    assert list(tmp_path.iterdir()) == []
+
+
+# ---------------------------------------------------------------------------
+# Profile directory permissions test (DeepSeek review: 0o700)
+# ---------------------------------------------------------------------------
+
+
+def test_create_driver_persistent_profile_mkdir_mode():
+    """Persistent profile mkdir uses mode=0o700 (security hardening)."""
+    config = dict(PERSISTENT_LAUNCH_CONFIG)
+    mock_driver = MagicMock()
+
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", return_value=mock_driver), \
+         patch("nixnote2_csdn.browser._clean_singleton_lock"), \
+         patch("nixnote2_csdn.browser.Path.mkdir") as mock_mkdir, \
+         patch("nixnote2_csdn.browser.Path.expanduser", return_value=MagicMock(
+             mkdir=MagicMock(),
+             __truediv__=MagicMock(),
+             __str__=MagicMock(return_value="/home/user/.config/chrome-nixnote2-profile"),
+         )) as mock_expanded:
+        # Need to intercept mkdir on the expanded path, not on Path class
+        _create_driver(config)
+
+    # The expanduser mock returns a MagicMock; its mkdir was called
+    mock_expanded.return_value.mkdir.assert_called_once_with(
+        mode=0o700, parents=True, exist_ok=True
+    )
+
+
+# ---------------------------------------------------------------------------
+# Port deduplication test (both branches use debug_port_arg)
+# ---------------------------------------------------------------------------
+
+
+def test_both_branches_use_same_port_variable():
+    """Persistent and ephemeral branches produce identical port arg format."""
+    # Test persistent branch
+    config_persistent = dict(PERSISTENT_LAUNCH_CONFIG)
+    config_persistent["browser"] = dict(config_persistent["browser"], debugger_address="127.0.0.1:9555")
+    mock_driver = MagicMock()
+    captured_persistent = []
+
+    def capture_p(*args, **kwargs):
+        opts = kwargs.get("options") or (args[0] if args else None)
+        if opts is not None:
+            captured_persistent.append(opts)
+        return mock_driver
+
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_p), \
+         patch("nixnote2_csdn.browser._clean_singleton_lock"):
+        _create_driver(config_persistent)
+
+    # Test ephemeral branch
+    config_ephemeral = {
+        "browser": {
+            "mode": "launch",
+            "debugger_address": "127.0.0.1:9555",
+            "service_location": "",
+            "stealth_js_path": "",
+        },
+    }
+    captured_ephemeral = []
+
+    def capture_e(*args, **kwargs):
+        opts = kwargs.get("options") or (args[0] if args else None)
+        if opts is not None:
+            captured_ephemeral.append(opts)
+        return mock_driver
+
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_e), \
+         patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-test"):
+        _create_driver(config_ephemeral)
+
+    # Both must have --remote-debugging-port=9555
+    p_args = [a for a in captured_persistent[0].arguments if "--remote-debugging-port" in a]
+    e_args = [a for a in captured_ephemeral[0].arguments if "--remote-debugging-port" in a]
+    assert p_args == e_args == ["--remote-debugging-port=9555"], \
+        f"Port arg mismatch: persistent={p_args}, ephemeral={e_args}"
