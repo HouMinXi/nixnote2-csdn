@@ -3,11 +3,15 @@
 # config.yaml is gitignored — never commit it (contains local paths).
 
 browser:
-  mode: attach              # "attach" | "launch"
+  # mode: "launch" starts Chrome automatically with a dedicated profile.
+  #        Cookies persist across sessions -- no manual Chrome startup needed.
+  # mode: "attach" connects to an already-running Chrome debug session.
+  #        Start Chrome manually: google-chrome --remote-debugging-port=9222
+  mode: launch
   debugger_address: "127.0.0.1:9222"
+  chrome_profile_dir: "~/.config/chrome-nixnote2-profile"
   service_location: ""      # empty = Selenium Manager auto-detects chromedriver
   stealth_js_path: ""       # empty = skip injection
-  chrome_profile_dir: "~/.config/nixnote2-csdn-chrome/"  # persistent Chrome profile for launch mode (Phase 6 D-03b)
 
 platforms:
   csdn:
