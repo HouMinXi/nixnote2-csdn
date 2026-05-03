@@ -1,6 +1,5 @@
 """Chrome WebDriver session management for blog publishing (ROBU-01, ROBU-02)."""
 
-import errno
 import logging
 import os
 import shutil
@@ -66,11 +65,7 @@ def _clean_singleton_lock(profile_path: Path) -> None:
         lock_path.unlink(missing_ok=True)
         _log.warning("Removed stale SingletonLock (PID %d dead)", pid)
         return
-    except OSError as exc:
-        if exc.errno == errno.ESRCH:
-            lock_path.unlink(missing_ok=True)
-            _log.warning("Removed stale SingletonLock (PID %d dead)", pid)
-            return
+    except OSError:
         # EPERM means process exists but we can't signal it — treat as alive
         pass
 
@@ -129,9 +124,8 @@ def _create_driver(config: dict) -> webdriver.Chrome:
 
     # Parse debug port from config (DeepSeek review: port configurability)
     debug_addr = browser.get("debugger_address", "127.0.0.1:9222")
-    if debug_addr:
-        _, debug_port = debug_addr.rsplit(":", 1)
-    else:
+    _, sep, debug_port = (debug_addr or "").rpartition(":")
+    if not sep:
         debug_port = "9222"
     debug_port_arg = f"--remote-debugging-port={debug_port}"
 

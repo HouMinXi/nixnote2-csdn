@@ -356,6 +356,35 @@ def test_create_driver_launch_port_fallback_9222():
         f"Expected fallback port 9222 in args, got: {args_list}"
 
 
+def test_create_driver_launch_portless_address_fallback():
+    """debugger_address without port (e.g. '127.0.0.1') falls back to 9222."""
+    config = {
+        "browser": {
+            "mode": "launch",
+            "debugger_address": "127.0.0.1",
+            "service_location": "",
+            "stealth_js_path": "",
+        },
+    }
+    mock_driver = MagicMock()
+    captured_options = []
+
+    def capture_chrome(*args, **kwargs):
+        opts = kwargs.get("options") or (args[0] if args else None)
+        if opts is not None:
+            captured_options.append(opts)
+        return mock_driver
+
+    with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
+         patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"):
+        _create_driver(config)
+
+    assert captured_options, "webdriver.Chrome was not called with options"
+    args_list = captured_options[0].arguments
+    assert any("--remote-debugging-port=9222" in a for a in args_list), \
+        f"Expected fallback port 9222 for portless address, got: {args_list}"
+
+
 # ---------------------------------------------------------------------------
 # _clean_singleton_lock tests (DeepSeek review: stale lock cleanup)
 # ---------------------------------------------------------------------------
