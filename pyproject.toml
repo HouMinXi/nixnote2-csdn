@@ -11,9 +11,10 @@ authors = [
     {name = "Minxi Hou", email = "houminxi@gmail.com"},
 ]
 
-[project.dependencies]
-click = ">=8.1"
-rich = ">=13.0"
+dependencies = [
+    "click>=8.1",
+    "rich>=13.0",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
