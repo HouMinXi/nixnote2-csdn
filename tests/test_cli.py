@@ -6,7 +6,6 @@ from click.testing import CliRunner
 
 from nixnote2_csdn.cli import cli
 from nixnote2_csdn.models import (
-    DraftSaveError,
     NotLoggedInError,
     PublishResult,
     SearchResult,
@@ -386,7 +385,7 @@ def test_check_selectors_all_pass_exits_0():
     with patch("nixnote2_csdn.cli.load_config", return_value=check_config), \
          patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
          patch("nixnote2_csdn.cli.check_login", return_value=True), \
-         patch("nixnote2_csdn.cli.WebDriverWait") as mock_wdw:
+         patch("nixnote2_csdn.browser.WebDriverWait") as mock_wdw:
         mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
         # All WebDriverWait.until() calls succeed (element found)
@@ -452,7 +451,7 @@ def test_check_selectors_fail_exits_1():
     with patch("nixnote2_csdn.cli.load_config", return_value=check_config), \
          patch("nixnote2_csdn.cli.open_browser") as mock_browser, \
          patch("nixnote2_csdn.cli.check_login", return_value=True), \
-         patch("nixnote2_csdn.cli.WebDriverWait", side_effect=wdw_side_effect):
+         patch("nixnote2_csdn.browser.WebDriverWait", side_effect=wdw_side_effect):
         mock_browser.return_value.__enter__ = MagicMock(return_value=mock_driver)
         mock_browser.return_value.__exit__ = MagicMock(return_value=False)
         result = runner.invoke(cli, ["check-selectors"])

@@ -173,9 +173,9 @@ def list_notebooks(conn: sqlite3.Connection) -> list[NotebookInfo]:
 
 
 def list_notes_by_notebook(
-    conn: sqlite3.Connection, notebook_name: str
+    conn: sqlite3.Connection, notebook_name: str, limit: int = 200
 ) -> list[SearchResult]:
-    """List all active notes in a specific notebook.
+    """List active notes in a specific notebook.
 
     SQLite default collation is case-insensitive for ASCII (Pitfall 9),
     so 'AI' and 'ai' match the same notebook.
@@ -183,9 +183,10 @@ def list_notes_by_notebook(
     Args:
         conn: SQLite connection (from open_nixnote_db).
         notebook_name: Notebook name to filter by.
+        limit: Maximum results to return (default 200).
 
     Returns:
-        List of SearchResult ordered by dateUpdated DESC.
+        List of SearchResult ordered by dateUpdated DESC (at most limit items).
     """
     cur = conn.execute(
         """
@@ -194,8 +195,9 @@ def list_notes_by_notebook(
         WHERE n.notebook = ?
           AND n.dateDeleted = 0
         ORDER BY n.dateUpdated DESC
+        LIMIT ?
         """,
-        (notebook_name,),
+        (notebook_name, limit),
     )
     return [
         SearchResult(

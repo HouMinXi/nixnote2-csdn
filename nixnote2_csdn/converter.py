@@ -230,8 +230,11 @@ def convert_enml(enml: str | bytes) -> MarkdownResult:
         return MarkdownResult(markdown='', image_stubs=[])
 
     # D-02c: image count assertion.
-    # Regex handles both self-closing <en-media .../> and paired <en-media ...>
-    en_media_count = len(re.findall(r'<en-media\b[^>]*/?>', cleaned))
+    # Strip XML comments before counting so <!-- <en-media .../> --> is not
+    # falsely counted (XML comments are skipped by BeautifulSoup but matched
+    # by the raw regex, causing a spurious count mismatch).
+    no_comments = re.sub(r'<!--.*?-->', '', cleaned, flags=re.DOTALL)
+    en_media_count = len(re.findall(r'<en-media\b[^>]*/?>', no_comments))
     if len(converter.image_stubs) != en_media_count:
         raise EnmlConversionError(
             str(enml)[:200],
