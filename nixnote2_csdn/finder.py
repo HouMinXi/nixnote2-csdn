@@ -58,7 +58,7 @@ def find_notes(
 
     Returns:
         List of dicts with keys: lid, title, notebook, stack, tags, dateUpdated.
-        Note: distinct from SearchResult dataclass — includes stack and dateUpdated
+        Note: distinct from SearchResult dataclass  -  includes stack and dateUpdated
         fields needed by the skill for UI display (stack not in SearchResult).
         Ordered by dateUpdated DESC. Maximum 20 results.
     """

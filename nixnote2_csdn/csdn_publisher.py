@@ -3,8 +3,8 @@
 This module does NOT implement CLI (Phase 8), does NOT publish to Juejin/Zhihu.
 It does NOT call driver.quit().
 It calls driver.close() ONLY on the editor tab it opens, and ONLY when an
-exception aborts the pipeline — the origin tab is restored via switch_to.window().
-It does NOT call driver.get() after opening the editor tab — Phase 5 owns
+exception aborts the pipeline  -  the origin tab is restored via switch_to.window().
+It does NOT call driver.get() after opening the editor tab  -  Phase 5 owns
 all navigation and sub-functions must not navigate independently.
 Always call check_login() BEFORE driver.switch_to.new_window() (Pitfall 4).
 
@@ -43,7 +43,7 @@ __all__ = ["publish_to_csdn"]
 
 
 def publish_to_csdn(
-    lid: str,
+    lid: int,
     driver: webdriver.Chrome,
     config: dict,
     db_path: Path,
@@ -55,7 +55,7 @@ def publish_to_csdn(
 
     Executes the full 15-step D-05a pipeline:
       1-3:  Extract note, convert ENML, materialize images (inside DB context).
-      4:    Check CSDN login — raise NotLoggedInError if not logged in.
+      4:    Check CSDN login  -  raise NotLoggedInError if not logged in.
       5-6:  Open new editor tab, navigate to CSDN editor URL.
       7:    Wait for editor to load (title input confirms readiness).
       8:    Upload images to CSDN CDN via upload_images().
@@ -64,12 +64,11 @@ def publish_to_csdn(
       11:   Set article title from NoteData.title.
       12:   Open metadata panel by clicking "发布文章" button.
       13:   Set article type, tags, categories, visibility, and summary.
-      14:   Click "保存为草稿" — raise DraftSaveError wrapping SelectorError (Phase 8 D-01).
+      14:   Click "保存为草稿"  -  raise DraftSaveError wrapping SelectorError (Phase 8 D-01).
       15:   Extract and return draft URL from browser URL.
 
     Args:
-        lid: NixNote2 note LID (string — must be convertible to int via int(lid);
-             raises ValueError if lid cannot be parsed as an integer).
+        lid: NixNote2 note LID (integer; callers validate before passing).
         driver: Active Selenium Chrome WebDriver (attach mode, already logged in).
         config: Parsed config dict from load_config().
         db_path: Path to nixnote.db (e.g., ~/.local/share/nixnote2/db-2/nixnote.db).
@@ -79,14 +78,14 @@ def publish_to_csdn(
             (skill invocation, scripts) to skip the prompt and log a warning instead.
             CLI callers should pass interactive=sys.stdin.isatty() (Phase 9 D-A1).
         create_missing_columns: When True, automatically attempt to create a new CSDN
-            column when no match is found for the note's Notebook — equivalent to
+            column when no match is found for the note's Notebook  -  equivalent to
             answering 'y' at the interactive prompt. Enabled by CLI --yes/-y flag.
             Takes precedence over the interactive prompt (skips input() entirely).
 
     Returns:
         PublishResult with draft_url (str if articleId found in browser URL, else None),
         title (note title), and failed_images (filenames of images that failed CDN upload).
-        No exception raised when draft_url is None — caller checks PublishResult.draft_url.
+        No exception raised when draft_url is None  -  caller checks PublishResult.draft_url.
 
     Raises:
         NotLoggedInError: Browser session not logged in to CSDN.
@@ -100,9 +99,9 @@ def publish_to_csdn(
 
     # D-05a steps 1-3: extraction pipeline (inside read-only DB context)
     with open_nixnote_db(db_path) as conn:
-        note = get_note_by_lid(conn, int(lid))
+        note = get_note_by_lid(conn, lid)
         markdown_result = convert_enml(note.enml_content)
-        # db_dir is db_path.parent — the directory containing nixnote.db
+        # db_dir is db_path.parent  -  the directory containing nixnote.db
         # (parent of the dba/ resource directory where image blobs live)
         local_paths = materialize_images(
             conn, markdown_result.image_stubs, db_path.parent, output_dir
@@ -113,7 +112,7 @@ def publish_to_csdn(
     _log.info("Publishing note LID=%s: %s", lid, note.title)
 
     # D-05a step 4: check login BEFORE opening new tab (Pitfall 4: check_login
-    # calls driver.get() which navigates away from the current page — must happen
+    # calls driver.get() which navigates away from the current page  -  must happen
     # before switch_to.new_window() or the editor tab would lose its URL)
     if not check_login(driver, "csdn", config):
         raise NotLoggedInError("csdn")
@@ -125,10 +124,10 @@ def publish_to_csdn(
     try:
         driver.get(csdn_cfg["site"])
 
-        # D-05a step 7: wait for editor to load — title input confirms editor is ready
+        # D-05a step 7: wait for editor to load  -  title input confirms editor is ready
         find(driver, csdn_cfg["title_input"], selector_key="title_input")
 
-        # D-05a step 8: upload images to CSDN CDN (Phase 4 — does NOT call driver.get())
+        # D-05a step 8: upload images to CSDN CDN (Phase 4  -  does NOT call driver.get())
         upload_result = upload_images(
             driver, markdown_result.image_stubs, local_paths, config
         )
@@ -153,7 +152,7 @@ def publish_to_csdn(
         time.sleep(2)  # allow modal animation + Vue async render before finding panel elements
 
         # D-05a step 13: fill all metadata fields (D-01a/c/d/e/f)
-        # Phase 9: article type — lab-switch labels are inside the modal (confirmed DOM 2026-04-21)
+        # Phase 9: article type  -  lab-switch labels are inside the modal (confirmed DOM 2026-04-21)
         _set_article_type(driver, csdn_cfg, note.notebook)
         _set_tags(driver, csdn_cfg, note.tags)
         _set_categories(driver, csdn_cfg, note.notebook, interactive,
@@ -161,7 +160,7 @@ def publish_to_csdn(
         _set_visibility(driver, csdn_cfg)
         _set_summary(driver, csdn_cfg, _generate_summary(final_markdown))
 
-        # D-05a step 14: save as draft — NEVER click "确认发布" (PUBL-04)
+        # D-05a step 14: save as draft  -  NEVER click "确认发布" (PUBL-04)
         _save_as_draft(driver, csdn_cfg)
 
         # D-05a step 15: extract draft URL and return PublishResult (Phase 6 D-04d contract)
@@ -170,7 +169,7 @@ def publish_to_csdn(
         failed_images = [Path(s.md_ref.split("(", 1)[-1].rstrip(")")).name for s in upload_result.failed]
         return PublishResult(draft_url=draft_url, title=note.title, failed_images=failed_images)
     except Exception:
-        # Pipeline aborted — dismiss any open overlay, close the editor tab we opened,
+        # Pipeline aborted  -  dismiss any open overlay, close the editor tab we opened,
         # and switch back to the origin window so the session stays reusable.
         # driver.quit() is never called (debug session must persist across calls).
         # Each cleanup step is independent: a failure in one must not skip the rest.
@@ -190,7 +189,7 @@ def publish_to_csdn(
 
 
 # ---------------------------------------------------------------------------
-# Private helpers (all prefixed with _ — not part of public API)
+# Private helpers (all prefixed with _  -  not part of public API)
 # ---------------------------------------------------------------------------
 
 
@@ -206,7 +205,7 @@ def _paste_content(
       1. Escape to dismiss any floating AI bubble (润色/扩写/翻译 toolbar) that
          appears after upload_images() inserts CDN URLs (D-06c UAT fix 2026-04-19).
       2. JS click on cledit-section to ensure editor focus without interception.
-      3. Ctrl+A to select all existing content (D-06b — clears upload stubs).
+      3. Ctrl+A to select all existing content (D-06b  -  clears upload stubs).
       4. Delete to erase selection.
       5. pyperclip.copy() + Ctrl+V to paste final_markdown (D-06a).
 
@@ -215,7 +214,7 @@ def _paste_content(
     """
     # D-06c: click content area to ensure editor has focus.
     # Press Escape first to dismiss any floating AI bubble (润色/扩写/翻译 toolbar)
-    # that appears after upload_images() inserts CDN URLs — it would intercept the click.
+    # that appears after upload_images() inserts CDN URLs  -  it would intercept the click.
     # JS click bypasses ElementClickInterceptedException from any remaining overlay.
     ActionChains(driver).send_keys(Keys.ESCAPE).perform()
     time.sleep(0.3)
@@ -246,7 +245,7 @@ def _set_title(driver: webdriver.Chrome, csdn_cfg: dict, title: str) -> None:
     """Set CSDN article title from NoteData.title (D-01b).
 
     Clears existing title input before sending the note title string.
-    All selector lookups go through find() — never driver.find_element() (ROBU-01).
+    All selector lookups go through find()  -  never driver.find_element() (ROBU-01).
     """
     title_el = find(driver, csdn_cfg["title_input"], selector_key="title_input")
     title_el.clear()
@@ -257,7 +256,7 @@ def _set_title(driver: webdriver.Chrome, csdn_cfg: dict, title: str) -> None:
 def _set_tags(driver: webdriver.Chrome, csdn_cfg: dict, tags: list[str]) -> None:
     """Set article tags from NoteData.tags (D-01c).
 
-    No-op if tags list is empty — tag dialog is not opened.
+    No-op if tags list is empty  -  tag dialog is not opened.
     Each tag is typed into the autocomplete input followed by Enter.
 
     The input element is re-found each iteration: Vue may re-render it after
@@ -286,9 +285,9 @@ def _set_article_type(
     """Set CSDN article type (原创/转载/翻译) from config (META-02).
 
     Resolution order:
-      1. notebook_article_type[notebook] — per-notebook override (exact key match)
-      2. article_type — global default from config
-      3. "原创" — hardcoded fallback if both are absent/empty
+      1. notebook_article_type[notebook]  -  per-notebook override (exact key match)
+      2. article_type  -  global default from config
+      3. "原创"  -  hardcoded fallback if both are absent/empty
 
     Clicks the label via Escape + JS to bypass CSDN AI bubble interception.
     Raises SelectorError if the article_type_label_tmpl XPath times out.
@@ -300,8 +299,8 @@ def _set_article_type(
     """
     tmpl = csdn_cfg.get("article_type_label_tmpl")
     if not tmpl:
-        # Key absent from config — Phase 9 not yet configured; skip gracefully
-        _log.debug("article_type_label_tmpl not in config — skipping article type step")
+        # Key absent from config  -  Phase 9 not yet configured; skip gracefully
+        _log.debug("article_type_label_tmpl not in config  -  skipping article type step")
         return
     article_type = (
         csdn_cfg.get("notebook_article_type", {}).get(notebook)
@@ -309,7 +308,7 @@ def _set_article_type(
         or "原创"
     )
     selector = tmpl.format(type=article_type)
-    # No Escape needed — lab-switch labels are inside the publish modal where
+    # No Escape needed  -  lab-switch labels are inside the publish modal where
     # the AI bubble does not interfere; JS click is sufficient.
     el = find(driver, selector, selector_key="article_type_label_tmpl")
     driver.execute_script("arguments[0].click()", el)
@@ -360,22 +359,22 @@ def _set_categories(
          - No match, create_missing_columns=True (--yes/-y flag):
              Skip input() entirely. Close panel, then attempt new-column creation
              (best-effort). On failure: log warning with manual creation instructions
-             and continue — draft saves without the column.
+             and continue  -  draft saves without the column.
          - No match, interactive=True, create_missing_columns=False:
-             a. Close panel BEFORE calling input() — keeps Chrome focused so the
+             a. Close panel BEFORE calling input()  -  keeps Chrome focused so the
                 panel does not auto-dismiss during terminal interaction (UAT finding
                 2026-04-21: input() steals focus, which triggers CSDN panel close).
              b. Prompt user to create new column.
              c. User confirms 'y': attempt new-column creation (best-effort).
                 On success: column created and selected. On failure: log warning
                 with manual creation instructions and continue publishing without
-                the column — draft saves successfully; column can be set manually.
+                the column  -  draft saves successfully; column can be set manually.
                 New column creation is a one-time setup; subsequent publishes
                 will auto-match once the column exists.
              d. User declines: log warning, skip.
          - No match, interactive=False, create_missing_columns=False:
              log warning, skip immediately.
-      4. Close panel in finally — safety net for all paths. No-ops (timeout=3,
+      4. Close panel in finally  -  safety net for all paths. No-ops (timeout=3,
          swallowed exception) if panel is already closed. For the
          create_missing_columns=True path the panel was re-opened in step 3, so
          the finally close IS the primary close for that path.
@@ -388,7 +387,7 @@ def _set_categories(
       - try/finally ensures panel always closed; timeout=3 in finally avoids 10-second
         blocking wait when panel is already closed (early-close or create_new path),
         while still providing headroom (>2s) for slow Vue close-button renders.
-      - find_elements uses XPath from config (ROBU-01 — no XPath literals in Python).
+      - find_elements uses XPath from config (ROBU-01  -  no XPath literals in Python).
       - checkbox already-selected guard via is_selected() before click (idempotency).
       - Empty notebook guard at function entry: skip gracefully without opening panel.
 
@@ -399,12 +398,12 @@ def _set_categories(
         interactive: When False, skips the new-column prompt and logs a warning
             on no-match. Ignored when create_missing_columns=True.
         create_missing_columns: When True (CLI --yes/-y flag), auto-attempts column
-            creation on no-match without prompting. Takes precedence over interactive —
+            creation on no-match without prompting. Takes precedence over interactive  - 
             column creation is attempted even when interactive=False. Has no effect
             on the legacy config path (when category_checkbox_all is absent from
             config.yaml); a warning is logged and the column step is skipped instead.
     """
-    # Guard: empty notebook cannot match any CSDN column — skip gracefully
+    # Guard: empty notebook cannot match any CSDN column  -  skip gracefully
     if not notebook:
         _log.warning("笔记 notebook 为空，跳过专栏分类设置")
         return
@@ -413,7 +412,7 @@ def _set_categories(
     # (backward-compatible: old config without Phase 9 keys still works via deprecated path)
     if "category_checkbox_all" not in csdn_cfg:
         # Legacy path: static categories list (deprecated; Phase 9 replaces this).
-        # create_missing_columns has no effect here — dynamic column creation requires
+        # create_missing_columns has no effect here  -  dynamic column creation requires
         # the Phase 9 category_checkbox_all key. Add that key to config to enable --yes.
         if create_missing_columns:
             _log.warning(
@@ -446,11 +445,11 @@ def _set_categories(
     time.sleep(1)
 
     try:
-        # Confirm panel is open: find close button first (Pitfall 4 — ensures panel fully loaded)
+        # Confirm panel is open: find close button first (Pitfall 4  -  ensures panel fully loaded)
         find(driver, csdn_cfg["category_close_btn"], selector_key="category_close_btn")
 
         # Wait for checkboxes to render (Vue renders list asynchronously after panel opens)
-        # find_elements is instant — must wait before calling it
+        # find_elements is instant  -  must wait before calling it
         WebDriverWait(driver, 5).until(
             EC.presence_of_element_located((By.XPATH, csdn_cfg["category_checkbox_all"]))
         )
@@ -466,7 +465,7 @@ def _set_categories(
         matched = _match_column(notebook, existing_columns)
 
         if matched is not None:
-            # category_checkbox_tmpl ends with /.. — returns the <label> parent.
+            # category_checkbox_tmpl ends with /..  -  returns the <label> parent.
             # JS click on label; check is_selected via the enumerated checkbox elements.
             checkbox_xpath = csdn_cfg["category_checkbox_tmpl"].format(category=matched)
             label_el = find(driver, checkbox_xpath, selector_key="category_checkbox_tmpl")
@@ -489,7 +488,7 @@ def _set_categories(
                     "非交互模式：跳过专栏分类（Notebook '%s' 无匹配）", notebook
                 )
             else:
-                # Close panel before input()/creation — input() steals terminal focus,
+                # Close panel before input()/creation  -  input() steals terminal focus,
                 # triggering CSDN to auto-dismiss the panel (UAT finding 2026-04-21).
                 try:
                     close_el = find(
@@ -499,7 +498,7 @@ def _set_categories(
                     driver.execute_script("arguments[0].click()", close_el)
                     time.sleep(0.5)
                 except Exception:  # noqa: BLE001
-                    pass  # panel may have already dismissed — continue
+                    pass  # panel may have already dismissed  -  continue
 
                 if create_missing_columns:
                     # --yes flag: skip prompt, auto-create
@@ -533,9 +532,9 @@ def _set_categories(
                             driver, csdn_cfg["category_close_btn"],
                             selector_key="category_close_btn",
                         )
-                        # Click 2: same button (add_category_btn) — when panel is already
+                        # Click 2: same button (add_category_btn)  -  when panel is already
                         # open, this click triggers the new-column contenteditable span.
-                        # Regular click (not JS) — Vue requires native browser event chain.
+                        # Regular click (not JS)  -  Vue requires native browser event chain.
                         find(
                             driver, csdn_cfg["add_category_btn"],
                             selector_key="add_category_btn",
@@ -559,11 +558,11 @@ def _set_categories(
                     except Exception:
                         # Blur the Vue contenteditable span before re-raising so that:
                         # (a) partial text is not silently committed as a permanent CSDN
-                        #     column name on the user's account (F1 — send_keys mid-raise),
+                        #     column name on the user's account (F1  -  send_keys mid-raise),
                         # (b) an open span does not intercept subsequent metadata clicks
-                        #     (F3 — new_category_input SelectorError leaves span open).
+                        #     (F3  -  new_category_input SelectorError leaves span open).
                         # Exception (not BaseException): covers SelectorError and
-                        # WebDriverException — the only documented failure modes. There is
+                        # WebDriverException  -  the only documented failure modes. There is
                         # no motivation to run blur cleanup on KeyboardInterrupt/SystemExit
                         # (the span would not be open at those points in normal signal flow).
                         try:
@@ -575,7 +574,7 @@ def _set_categories(
                             pass
                         # Best-effort: new column creation is a one-time setup step.
                         # On failure, warn user with manual instructions and continue
-                        # publishing — the article saves as draft without the column.
+                        # publishing  -  the article saves as draft without the column.
                         # Next publish will auto-match once the column exists in CSDN.
                         _log.warning(
                             "未能自动创建专栏「%s」，草稿已保存但未设置专栏。\n"
@@ -591,7 +590,7 @@ def _set_categories(
                         "用户跳过专栏分类（Notebook '%s' 无匹配）", notebook
                     )
     finally:
-        # Always close the category panel — prevents DOM leak on exception (Kimi review HIGH).
+        # Always close the category panel  -  prevents DOM leak on exception (Kimi review HIGH).
         # timeout=3: panel may already be closed (early-close or create_new path); 3s is
         # intentionally below the 10s default to avoid blocking on an already-closed panel,
         # while still providing headroom for slow Vue renders that need >2s to show the button.
@@ -603,7 +602,7 @@ def _set_categories(
             driver.execute_script("arguments[0].click()", close_el)
             time.sleep(0.5)
         except Exception:  # noqa: BLE001
-            pass  # panel already closed or selector broken — continue
+            pass  # panel already closed or selector broken  -  continue
 
 
 def _set_visibility(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
@@ -612,12 +611,12 @@ def _set_visibility(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
     No-op if visibility is empty.
     Uses visibility_parent_selector_tmpl (which includes the /.. parent step in the
     stored XPath) so find() can locate and click the parent directly without calling
-    element.find_element() — consistent with ROBU-01 and browser.py convention.
+    element.find_element()  -  consistent with ROBU-01 and browser.py convention.
     """
     visibility = csdn_cfg.get("visibility", "")
     if not visibility:
         return
-    # {visibility} template substitution — the XPath including parent step is in config
+    # {visibility} template substitution  -  the XPath including parent step is in config
     selector = csdn_cfg["visibility_parent_selector_tmpl"].format(visibility=visibility)
     find(driver, selector, selector_key="visibility_parent_selector_tmpl").click()
 
@@ -656,12 +655,12 @@ def _save_as_draft(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
     """Click "保存为草稿" button to save article as draft (D-02a, PUBL-04).
 
     Raises DraftSaveError if the button is not found within timeout (D-02b).
-    Never clicks "确认发布" as a fallback — that would publish the article publicly
+    Never clicks "确认发布" as a fallback  -  that would publish the article publicly
     and violate PUBL-04. The exception prevents any accidental public publish.
 
     find() now converts TimeoutException to SelectorError internally (Phase 8 D-01).
     _save_as_draft() catches SelectorError and wraps it in DraftSaveError to preserve
-    PUBL-04 semantics — the user-facing exception type remains DraftSaveError for the
+    PUBL-04 semantics  -  the user-facing exception type remains DraftSaveError for the
     draft-save step specifically.
 
     DraftSaveError reason includes str(exc) so the CLI user sees the SelectorError
@@ -676,7 +675,7 @@ def _save_as_draft(driver: webdriver.Chrome, csdn_cfg: dict) -> None:
             selector_key="save_as_draft_btn",
         ).click()
     except SelectorError as exc:
-        # D-02b fallback: button not found — raise immediately, never fall through.
+        # D-02b fallback: button not found  -  raise immediately, never fall through.
         # Chain the original SelectorError so callers can inspect the full traceback.
         # DraftSaveError reason carries str(exc) so CLI user sees config.yaml pointer.
         raise DraftSaveError(
@@ -688,7 +687,7 @@ def _extract_draft_url(driver: webdriver.Chrome) -> str | None:
     """Extract draft URL from browser URL after save (D-04d).
 
     Waits up to 10 seconds for CSDN to update the browser URL with the
-    articleId query parameter (CSDN server-side save is async — the URL
+    articleId query parameter (CSDN server-side save is async  -  the URL
     update can take 2-8 seconds depending on server load).
 
     Stale articleId is not a concern: each publish_to_csdn() call opens a
@@ -696,13 +695,13 @@ def _extract_draft_url(driver: webdriver.Chrome) -> str | None:
     always starts clean.
 
     Returns the full URL if articleId is present, None otherwise (D-04d).
-    Never raises — logs INFO on success, WARNING on timeout.
+    Never raises  -  logs INFO on success, WARNING on timeout.
     """
     try:
         WebDriverWait(driver, 10).until(EC.url_contains("articleId"))
     except TimeoutException:
         _log.warning(
-            "Draft URL extraction timed out (10s) — articleId not in URL: %s",
+            "Draft URL extraction timed out (10s)  -  articleId not in URL: %s",
             driver.current_url,
         )
         return None

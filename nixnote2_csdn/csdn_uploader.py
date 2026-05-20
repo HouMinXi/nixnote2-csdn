@@ -34,17 +34,17 @@ from nixnote2_csdn.models import ImageStub, SelectorError, UploadResult
 _log = logging.getLogger(__name__)
 
 # CDN domain confirmed via Wave 0 DOM inspection: i-blog.csdnimg.cn
-# [^\s\)]+ stops at whitespace or ')' — avoids capturing trailing Markdown ')'.
+# [^\s\)]+ stops at whitespace or ')'  -  avoids capturing trailing Markdown ')'.
 # Correctly captures #pic_center suffix (CSDN insert format from DOM inspection).
 _CDN_URL_RE = re.compile(r"https://i-blog\.csdnimg\.cn/[^\s\)]+")
 
-# Transient Selenium exceptions (not TimeoutException) — trigger retry up to _MAX_RETRIES times.
+# Transient Selenium exceptions (not TimeoutException)  -  trigger retry up to _MAX_RETRIES times.
 # TimeoutException is handled separately (duplicate-image fallback logic) before this block.
 _TRANSIENT = (StaleElementReferenceException, ElementNotInteractableException)
 
 # Non-retryable permanent failures from send_keys(): stub goes to failed immediately.
-# FileNotFoundError/OSError — local file missing or unreadable.
-# InvalidArgumentException — ChromeDriver-level invalid file path argument.
+# FileNotFoundError/OSError  -  local file missing or unreadable.
+# InvalidArgumentException  -  ChromeDriver-level invalid file path argument.
 _PERMANENT_FAILURES = (FileNotFoundError, OSError, InvalidArgumentException)
 
 _MAX_RETRIES = 3
@@ -53,7 +53,7 @@ _UPLOAD_WAIT_S = 30
 
 
 # ---------------------------------------------------------------------------
-# Module-level predicate (importable for direct unit testing — IMGU-03)
+# Module-level predicate (importable for direct unit testing  -  IMGU-03)
 # ---------------------------------------------------------------------------
 
 def _new_cdn_url_predicate(content_area_selector: str, before_urls: set):
@@ -102,7 +102,7 @@ def _upload_one(
 ) -> str:
     """Attempt one upload of local_path to CSDN CDN. Returns bare CDN URL on success.
 
-    Upload sequence (Wave 0 DOM inspection finding — mandatory):
+    Upload sequence (Wave 0 DOM inspection finding  -  mandatory):
       1. Click toolbar image button to open file dialog.
       2. send_keys() absolute path to file input (present only after step 1).
       3. WebDriverWait polls editor content for a CDN URL not in seen_cdns.
@@ -120,7 +120,7 @@ def _upload_one(
             not from find(). Caller catches it in the TimeoutException block above.
         StaleElementReferenceException: DOM re-rendered mid-upload (retryable).
         ElementNotInteractableException: file input not accepting send_keys() (retryable).
-        FileNotFoundError, OSError, InvalidArgumentException: permanent failures —
+        FileNotFoundError, OSError, InvalidArgumentException: permanent failures  - 
             caller catches these in _PERMANENT_FAILURES block; not retried.
     """
     csdn_cfg = config["platforms"]["csdn"]
@@ -180,10 +180,10 @@ def upload_images(
 
     Retry policy: up to _MAX_RETRIES attempts for TimeoutException (WebDriverWait CDN wait),
     StaleElementReferenceException, and ElementNotInteractableException.
-    SelectorError (from find() selector timeout — Phase 8 D-01): permanent failure, not retried
-    — retrying the same stale XPath would fail again.
+    SelectorError (from find() selector timeout  -  Phase 8 D-01): permanent failure, not retried
+     -  retrying the same stale XPath would fail again.
     FileNotFoundError, OSError, and InvalidArgumentException are permanent
-    failures — stub is added to failed immediately without retrying.
+    failures  -  stub is added to failed immediately without retrying.
 
     Duplicate image handling: if CSDN returns the same CDN URL for a
     duplicate image (identical hash), WebDriverWait would timeout because
@@ -200,7 +200,7 @@ def upload_images(
 
     Returns:
         UploadResult with replacements dict (md_ref → bare CDN URL) and failed list.
-        Never raises — all upload failures are collected in UploadResult.failed.
+        Never raises  -  all upload failures are collected in UploadResult.failed.
     """
     total = len(image_stubs)
     replacements: dict = {}
@@ -213,7 +213,7 @@ def upload_images(
         # Immediately skip stubs with no local file (materialize_images() returned None).
         if local_path is None:
             _log.warning(
-                "Image upload skipped — no local file for stub %s (hash=%s)",
+                "Image upload skipped  -  no local file for stub %s (hash=%s)",
                 stub.md_ref, stub.hash,
             )
             failed.append(stub)
@@ -225,12 +225,12 @@ def upload_images(
             i, total, local_path.name,
         )
 
-        # Retry loop — up to _MAX_RETRIES attempts with 2-second linear backoff.
+        # Retry loop  -  up to _MAX_RETRIES attempts with 2-second linear backoff.
         cdn_url = None
         for attempt in range(1, _MAX_RETRIES + 1):
             try:
                 cdn_url = _upload_one(driver, stub, local_path, config, seen_cdns)
-                break  # success — exit retry loop
+                break  # success  -  exit retry loop
             except _PERMANENT_FAILURES as exc:
                 # Non-retryable permanent failure: missing file or ChromeDriver error.
                 # Log warning and bail out of the retry loop immediately.
@@ -249,7 +249,7 @@ def upload_images(
                 if stub.md_ref in replacements:
                     cdn_url = replacements[stub.md_ref]
                     _log.warning(
-                        "Duplicate image detected — reusing CDN URL for %s",
+                        "Duplicate image detected  -  reusing CDN URL for %s",
                         stub.md_ref,
                     )
                     break  # duplicate recovery succeeded; exit retry loop
@@ -293,7 +293,7 @@ def apply_cdn_urls(markdown: str, result: UploadResult) -> str:
     """Replace local image references with CDN URLs in Markdown.
 
     Uses str.replace() on the exact stub.md_ref string (e.g.,
-    '![alt](images/hash.ext)') — the unique hash makes this safe.
+    '![alt](images/hash.ext)')  -  the unique hash makes this safe.
     Handles duplicate references (same image appearing N times).
 
     Alt text is extracted using partition() to safely handle malformed

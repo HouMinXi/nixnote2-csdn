@@ -1,7 +1,6 @@
 """Tests for Chrome WebDriver session management (ROBU-01, ROBU-02)."""
 
 import logging
-import os
 from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
@@ -14,7 +13,7 @@ from nixnote2_csdn.browser import (
     find,
     open_browser,
 )
-from nixnote2_csdn.models import NotLoggedInError, SelectorError
+from nixnote2_csdn.models import BrowserConfig, NotLoggedInError, SelectorError
 
 
 # --- Fixtures ---
@@ -49,8 +48,6 @@ def test_find_uses_xpath_from_caller():
         result = find(driver, selector)
 
     # Verify By.XPATH + exact selector passed to the wait condition
-    from selenium.webdriver.common.by import By
-    from selenium.webdriver.support import expected_conditions as EC
     mock_wait.return_value.until.assert_called_once()
     assert result is mock_element
 
@@ -133,7 +130,7 @@ def test_stealth_skip_when_path_empty():
 
     mock_driver = MagicMock()
     with patch("nixnote2_csdn.browser.webdriver.Chrome", return_value=mock_driver):
-        _create_driver(config)
+        _create_driver(BrowserConfig(**config["browser"]))
 
     mock_driver.execute_script.assert_not_called()
 
@@ -151,7 +148,7 @@ def test_stealth_warn_on_file_not_found(caplog):
     mock_driver = MagicMock()
     with patch("nixnote2_csdn.browser.webdriver.Chrome", return_value=mock_driver), \
          caplog.at_level(logging.WARNING, logger="nixnote2_csdn.browser"):
-        _create_driver(config)  # must NOT raise
+        _create_driver(BrowserConfig(**config["browser"]))  # must NOT raise
 
     assert any("stealth" in r.message.lower() for r in caplog.records)
 
@@ -211,7 +208,7 @@ def test_create_driver_launch_sets_user_data_dir():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
          patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"):
-        result_driver = _create_driver(config)
+        result_driver = _create_driver(BrowserConfig(**config["browser"]))
 
     # Verify --user-data-dir was added to ChromeOptions
     assert captured_options, "webdriver.Chrome was not called with options"
@@ -239,7 +236,7 @@ def test_create_driver_launch_cleans_up_tmp_profile_on_chrome_failure():
          patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"), \
          patch("nixnote2_csdn.browser.shutil.rmtree") as mock_rmtree:
         with pytest.raises(WebDriverException):
-            _create_driver(config)
+            _create_driver(BrowserConfig(**config["browser"]))
     mock_rmtree.assert_called_once_with("/tmp/chrome-nixnote2-test", ignore_errors=True)
 
 
@@ -317,7 +314,7 @@ def test_create_driver_launch_parses_port_from_config():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
          patch("nixnote2_csdn.browser._clean_singleton_lock"):
-        _create_driver(config)
+        _create_driver(BrowserConfig(**config["browser"]))
 
     assert captured_options, "webdriver.Chrome was not called with options"
     args_list = captured_options[0].arguments
@@ -348,7 +345,7 @@ def test_create_driver_launch_port_fallback_9222():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
          patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"):
-        _create_driver(config)
+        _create_driver(BrowserConfig(**config["browser"]))
 
     assert captured_options, "webdriver.Chrome was not called with options"
     args_list = captured_options[0].arguments
@@ -377,7 +374,7 @@ def test_create_driver_launch_portless_address_fallback():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_chrome), \
          patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-nixnote2-test"):
-        _create_driver(config)
+        _create_driver(BrowserConfig(**config["browser"]))
 
     assert captured_options, "webdriver.Chrome was not called with options"
     args_list = captured_options[0].arguments
@@ -451,14 +448,14 @@ def test_create_driver_persistent_profile_mkdir_mode():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", return_value=mock_driver), \
          patch("nixnote2_csdn.browser._clean_singleton_lock"), \
-         patch("nixnote2_csdn.browser.Path.mkdir") as mock_mkdir, \
+         patch("nixnote2_csdn.browser.Path.mkdir"), \
          patch("nixnote2_csdn.browser.Path.expanduser", return_value=MagicMock(
              mkdir=MagicMock(),
              __truediv__=MagicMock(),
              __str__=MagicMock(return_value="/home/user/.config/chrome-nixnote2-profile"),
          )) as mock_expanded:
         # Need to intercept mkdir on the expanded path, not on Path class
-        _create_driver(config)
+        _create_driver(BrowserConfig(**config["browser"]))
 
     # The expanduser mock returns a MagicMock; its mkdir was called
     mock_expanded.return_value.mkdir.assert_called_once_with(
@@ -487,7 +484,7 @@ def test_both_branches_use_same_port_variable():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_p), \
          patch("nixnote2_csdn.browser._clean_singleton_lock"):
-        _create_driver(config_persistent)
+        _create_driver(BrowserConfig(**config_persistent["browser"]))
 
     # Test ephemeral branch
     config_ephemeral = {
@@ -508,7 +505,7 @@ def test_both_branches_use_same_port_variable():
 
     with patch("nixnote2_csdn.browser.webdriver.Chrome", side_effect=capture_e), \
          patch("nixnote2_csdn.browser.tempfile.mkdtemp", return_value="/tmp/chrome-test"):
-        _create_driver(config_ephemeral)
+        _create_driver(BrowserConfig(**config_ephemeral["browser"]))
 
     # Both must have --remote-debugging-port=9555
     p_args = [a for a in captured_persistent[0].arguments if "--remote-debugging-port" in a]

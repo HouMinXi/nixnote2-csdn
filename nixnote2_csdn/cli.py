@@ -4,7 +4,7 @@ Entry point: nixnote2-pub (registered in pyproject.toml [project.scripts]).
 Subcommands: search <keyword>, list <notebook>, publish <lid> [--platform csdn],
              check-selectors [--config]
 
-This module is the orchestration layer only — it calls existing modules
+This module is the orchestration layer only  -  it calls existing modules
 (extractor, csdn_publisher, browser, config, db) and does NOT reimplement
 any pipeline logic (D-05b).
 """
@@ -17,13 +17,9 @@ from pathlib import Path
 import click
 from rich.console import Console
 from rich.table import Table
-from selenium.common.exceptions import TimeoutException as SeleniumTimeoutException
 from selenium.webdriver import ActionChains, Keys
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.wait import WebDriverWait
 
-from nixnote2_csdn.browser import check_login, open_browser
+from nixnote2_csdn.browser import check_login, js_click_after_escape, open_browser, probe
 from nixnote2_csdn.config import load_config, resolve_db_path
 from nixnote2_csdn.csdn_publisher import publish_to_csdn
 from nixnote2_csdn.db import open_nixnote_db
@@ -34,7 +30,7 @@ _log = logging.getLogger(__name__)
 _out = Console()
 _err = Console(stderr=True)
 
-# Output directory for materialized images — single-user tool, /tmp is acceptable (Pitfall 3)
+# Output directory for materialized images  -  single-user tool, /tmp is acceptable (Pitfall 3)
 OUTPUT_DIR = Path("/tmp/nixnote2-publish")
 
 # Selector keys skipped by check-selectors. Reasons vary:
@@ -43,7 +39,7 @@ OUTPUT_DIR = Path("/tmp/nixnote2-publish")
 # - upload-flow selectors requiring prerequisite button click (image_upload_button/input)
 # - template keys with format placeholders (category/visibility_*_tmpl)
 # - editor-load sentinels already validated by WebDriverWait during setup;
-#   retesting is redundant and NOT due to visibility — presence_of_element_located
+#   retesting is redundant and NOT due to visibility  -  presence_of_element_located
 #   does not require visibility (content_area, title_input)
 _CSDN_SKIP_KEYS: frozenset[str] = frozenset({
     "site",                           # URL string, not XPath
@@ -57,19 +53,19 @@ _CSDN_SKIP_KEYS: frozenset[str] = frozenset({
     "visibility_label_tmpl",          # template: contains {visibility} placeholder
     "visibility_parent_selector_tmpl",  # template: contains {visibility} placeholder
     "content_area",                   # editor-load sentinel; already validated by WebDriverWait
-                                      # during editor setup step — retesting is redundant.
+                                      # during editor setup step  -  retesting is redundant.
                                       # (presence_of_element_located does not require visibility;
                                       # skipped because it is tested elsewhere, not due to
                                       # visibility constraints)
     "title_input",                    # editor-load sentinel; already validated by WebDriverWait
-                                      # during editor setup step — testing again is redundant
+                                      # during editor setup step  -  testing again is redundant
     # Phase 9 additions
     "article_type",                   # string value (原创/转载/翻译), not XPath
     "notebook_article_type",          # dict value (per-notebook override map), not XPath
-    "article_type_label_tmpl",        # template: {type} placeholder — tested inline in STATE 2
+    "article_type_label_tmpl",        # template: {type} placeholder  -  tested inline in STATE 2
                                       # with formatted value "原创" (avoids raw template XPath error)
     "new_category_input",             # ephemeral: only appears after 新建分类专栏 click,
-                                      # disappears on blur — testing creates unwanted column (A5)
+                                      # disappears on blur  -  testing creates unwanted column (A5)
     "category_checkbox_all",          # enumeration key: no fixed element to verify presence
 })
 
@@ -78,7 +74,7 @@ _CSDN_SKIP_KEYS: frozenset[str] = frozenset({
 @click.option("--verbose", is_flag=True, default=False, help="Show full traceback on error.")
 @click.pass_context
 def cli(ctx: click.Context, verbose: bool) -> None:
-    """NixNote2 blog publisher — one command turns a note into a blog post."""
+    """NixNote2 blog publisher  -  one command turns a note into a blog post."""
     ctx.ensure_object(dict)
     ctx.obj["VERBOSE"] = verbose
 
@@ -182,38 +178,20 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
     def _check_selector(driver, key: str, xpath: str) -> bool:
         """Test one XPath selector with SELECTOR_TIMEOUT. Returns True=PASS, False=FAIL."""
         nonlocal all_passed
-        try:
-            WebDriverWait(driver, SELECTOR_TIMEOUT).until(
-                EC.presence_of_element_located((By.XPATH, xpath))
-            )
-            results.append((key, xpath, True))
-            return True
-        except SeleniumTimeoutException:
-            results.append((key, xpath, False))
+        found = probe(driver, xpath, timeout=SELECTOR_TIMEOUT)
+        results.append((key, xpath, found))
+        if not found:
             all_passed = False
-            return False
+        return found
 
     def _click_and_wait(driver, xpath: str, wait_s: float = 0.8) -> bool:
         """Click an element via JS (bypasses AI-bubble intercepts) and wait for animation."""
-        try:
-            # Dismiss any floating overlay (CSDN AI bubble) BEFORE finding the element,
-            # so the DOM is stable when WebDriverWait runs. If Escape is sent after
-            # finding, a DOM reflow causes StaleElementReferenceException on JS click.
-            ActionChains(driver).send_keys(Keys.ESCAPE).perform()
-            _time.sleep(0.2)
-            el = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.XPATH, xpath))
-            )
-            driver.execute_script("arguments[0].click()", el)
-            _time.sleep(wait_s)
-            return True
-        except SeleniumTimeoutException:
-            return False
+        return js_click_after_escape(driver, xpath, wait_s=wait_s)
 
     with open_browser(config) as driver:
         # --- Login gate (MEDIUM review concern: call check_login BEFORE driver.get) ---
         # check_login() internally calls driver.get(platform_site) to navigate to the login
-        # indicator page. If False: session expired — exit immediately with actionable message.
+        # indicator page. If False: session expired  -  exit immediately with actionable message.
         if not check_login(driver, "csdn", config):
             _err.print(
                 "未登录 CSDN，请先在浏览器中手动登录后重试。\n"
@@ -224,20 +202,14 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
 
         # Navigate to editor and wait for it to be ready (editor-load sentinel).
         driver.get(csdn_cfg["site"])
-        try:
-            WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (By.XPATH, csdn_cfg["title_input"])
-                )
-            )
-        except SeleniumTimeoutException:
+        if not probe(driver, csdn_cfg["title_input"], timeout=10):
             _err.print(
                 "编辑器加载超时，请检查 CSDN 是否可访问，以及 title_input 选择器是否正确。"
             )
             sys.exit(1)
 
         # -----------------------------------------------------------------------
-        # STATE 1 — EDITOR: selectors always visible in editor DOM
+        # STATE 1  -  EDITOR: selectors always visible in editor DOM
         # -----------------------------------------------------------------------
         # title_input and content_area are in _CSDN_SKIP_KEYS for check-selectors
         # (already validated as editor-load sentinels above). Test publish_btn here
@@ -247,7 +219,7 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
                 _check_selector(driver, key, csdn_cfg[key])
 
         # -----------------------------------------------------------------------
-        # STATE 2 — METADATA PANEL: click publish_btn to expose panel selectors
+        # STATE 2  -  METADATA PANEL: click publish_btn to expose panel selectors
         # -----------------------------------------------------------------------
         # Outer try/finally ensures Escape closes the panel regardless of outcome.
         metadata_opened = False
@@ -262,7 +234,7 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
                     if key in csdn_cfg and isinstance(csdn_cfg[key], str):
                         _check_selector(driver, key, csdn_cfg[key])
 
-                # Phase 9: article_type_label_tmpl — tested with formatted value "原创"
+                # Phase 9: article_type_label_tmpl  -  tested with formatted value "原创"
                 # The raw template cannot be tested (XPath error with literal {type}).
                 # We test the concrete XPath for the default article type instead.
                 if "article_type_label_tmpl" in csdn_cfg and isinstance(
@@ -272,12 +244,12 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
                         formatted_xpath = csdn_cfg["article_type_label_tmpl"].format(type="原创")
                         _check_selector(driver, "article_type_label_tmpl [原创]", formatted_xpath)
                     except (KeyError, ValueError):
-                        # Template substitution failed — mark as FAIL and continue
+                        # Template substitution failed  -  mark as FAIL and continue
                         results.append(("article_type_label_tmpl [原创]", csdn_cfg.get("article_type_label_tmpl", ""), False))
                         all_passed = False
 
                 # -------------------------------------------------------------------
-                # STATE 3 — TAGS DIALOG: click add_tag_btn to expose tag selectors
+                # STATE 3  -  TAGS DIALOG: click add_tag_btn to expose tag selectors
                 # -------------------------------------------------------------------
                 tags_opened = False
                 try:
@@ -290,19 +262,12 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
                 finally:
                     # Close tags dialog regardless of test outcome
                     if tags_opened and "tags_close_btn" in csdn_cfg:
-                        try:
-                            el = WebDriverWait(driver, 5).until(
-                                EC.presence_of_element_located(
-                                    (By.XPATH, csdn_cfg["tags_close_btn"])
-                                )
-                            )
-                            el.click()
-                            _time.sleep(0.5)
-                        except SeleniumTimeoutException:
-                            pass  # panel already closed or selector broken — continue
+                        # js_click_after_escape: dismisses overlay, clicks, waits 0.5s
+                        # returns False on TimeoutException; other Selenium exceptions propagate
+                        js_click_after_escape(driver, csdn_cfg["tags_close_btn"], wait_s=0.5)
 
                 # -------------------------------------------------------------------
-                # STATE 4 — CATEGORIES DIALOG: click add_category_btn to expose selectors
+                # STATE 4  -  CATEGORIES DIALOG: click add_category_btn to expose selectors
                 # -------------------------------------------------------------------
                 cats_opened = False
                 try:
@@ -315,16 +280,9 @@ def cmd_check_selectors(ctx: click.Context, config_path: str | None) -> None:
                 finally:
                     # Close categories dialog regardless of test outcome
                     if cats_opened and "category_close_btn" in csdn_cfg:
-                        try:
-                            el = WebDriverWait(driver, 5).until(
-                                EC.presence_of_element_located(
-                                    (By.XPATH, csdn_cfg["category_close_btn"])
-                                )
-                            )
-                            el.click()
-                            _time.sleep(0.5)
-                        except SeleniumTimeoutException:
-                            pass  # panel already closed or selector broken — continue
+                        js_click_after_escape(
+                            driver, csdn_cfg["category_close_btn"], wait_s=0.5
+                        )
 
         finally:
             # Close metadata panel regardless of test outcome (Pitfall 2)
@@ -392,7 +350,7 @@ def cmd_publish(
 
         with open_browser(config) as driver:
             result = _publish_with_login_retry(
-                str(lid), driver, config, db_path, OUTPUT_DIR,
+                lid, driver, config, db_path, OUTPUT_DIR,
                 create_missing_columns=auto_yes,
             )
 
@@ -450,7 +408,7 @@ def _handle_partial_failure(result: PublishResult | None) -> bool:
 
 
 def _publish_with_login_retry(
-    lid: str,
+    lid: int,
     driver,
     config: dict,
     db_path: Path,
@@ -460,16 +418,16 @@ def _publish_with_login_retry(
     """Run publish_to_csdn(); on NotLoggedInError, navigate to login and retry once.
 
     D-03d: navigate to https://csdn.net/login, prompt user, block on input(), retry.
-    Only retries once — if still not logged in after retry, raises NotLoggedInError
+    Only retries once  -  if still not logged in after retry, raises NotLoggedInError
     which propagates to cmd_publish error handler.
 
     Args:
-        lid: NixNote2 note LID as string (publish_to_csdn expects str).
+        lid: NixNote2 note LID as integer (Click type=INT already validates).
         driver: Selenium WebDriver instance from open_browser().
         config: Loaded config dict from load_config().
         db_path: Path to NixNote2 SQLite database.
         output_dir: Directory for materialized image files.
-        create_missing_columns: Forwarded to publish_to_csdn() — when True (CLI --yes/-y),
+        create_missing_columns: Forwarded to publish_to_csdn()  -  when True (CLI --yes/-y),
             skips the interactive new-column prompt and auto-attempts column creation.
 
     Returns:
@@ -488,9 +446,9 @@ def _publish_with_login_retry(
         try:
             input("请在浏览器中完成 CSDN 登录，登录完成后按 Enter 继续...")
         except EOFError:
-            pass  # non-TTY environment — proceed to retry immediately
+            pass  # non-TTY environment  -  proceed to retry immediately
         except KeyboardInterrupt:
-            raise NotLoggedInError("csdn")  # user cancelled login — abort, do not retry
+            raise NotLoggedInError("csdn")  # user cancelled login  -  abort, do not retry
         # Retry once after login (same interactive/create_missing_columns context)
         return publish_to_csdn(lid, driver, config, db_path, output_dir,
                                interactive=is_interactive,
