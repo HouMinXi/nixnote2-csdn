@@ -5,7 +5,7 @@ from unittest.mock import mock_open, patch
 
 import pytest
 
-from nixnote2_csdn.config import DEFAULT_CONFIG_PATH, DEFAULT_DB_PATH, load_config, resolve_db_path
+from nixnote2_csdn.config import DEFAULT_DB_PATH, load_config, resolve_db_path
 
 
 def test_db_path_default():

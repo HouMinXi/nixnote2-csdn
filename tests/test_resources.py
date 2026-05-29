@@ -5,15 +5,13 @@ Covers EXPO-02 (image resource extraction). Tests use in_memory_db fixture
 files).
 """
 
-import sqlite3
-from pathlib import Path
 
 import pytest
 
 from nixnote2_csdn.converter import convert_enml
 from nixnote2_csdn.models import ImageStub
 from nixnote2_csdn.resources import _is_valid_hash, get_resource_data, materialize_images
-from tests.conftest import ENML_WITH_IMAGES, SAMPLE_HASH_1, SAMPLE_HASH_2, SAMPLE_PNG_BLOB
+from tests.conftest import ENML_WITH_IMAGES, SAMPLE_HASH_1, SAMPLE_HASH_2
 
 
 # ---------------------------------------------------------------------------

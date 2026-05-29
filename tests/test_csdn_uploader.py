@@ -11,15 +11,12 @@ Wave 0 DOM inspection findings (2026-04-18, confirmed live):
 """
 
 import logging
-from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
 import pytest
 from selenium import webdriver
 from selenium.webdriver import Keys
 from selenium.common.exceptions import (
-    ElementNotInteractableException,
-    StaleElementReferenceException,
     TimeoutException,
 )
 
