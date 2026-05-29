@@ -11,7 +11,6 @@ FTS4-dependent tests are guarded with skipif for environments where
 FTS4 is not compiled into SQLite.
 """
 
-from pathlib import Path
 
 import pytest
 

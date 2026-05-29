@@ -4,13 +4,11 @@ Wave 0 DOM inspection findings will be documented here after checkpoint complete
 All tests are RED (ImportError) until Plan 05-02 creates nixnote2_csdn/csdn_publisher.py.
 """
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
-from selenium.webdriver.common.by import By
 
 from nixnote2_csdn.models import (
     DraftSaveError,
@@ -169,7 +167,6 @@ def test_publish_no_driver_get_before_check_login(driver, tmp_path, sample_note,
         call_order.append("check_login")
         return True
 
-    original_switch_to = driver.switch_to
 
     def record_new_window(kind):
         call_order.append("new_window")
@@ -264,7 +261,6 @@ def test_publish_pastes_cdnurl_markdown(driver, tmp_path, sample_note, sample_ma
 
 def test_publish_clears_editor_before_paste(driver, tmp_path, sample_note, sample_markdown_result):
     """Ctrl+A then Delete are sent to editor before Ctrl+V paste (D-06b)."""
-    from selenium.webdriver import Keys
 
     actions_instance = MagicMock()
 
@@ -972,7 +968,7 @@ def test_set_categories_match_case_insensitive():
 
 def test_publish_to_csdn_passes_interactive_flag(driver, tmp_path, sample_note, sample_markdown_result):
     """publish_to_csdn(interactive=False) passes interactive=False to _set_categories."""
-    from unittest.mock import MagicMock, patch
+    from unittest.mock import patch
 
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
@@ -1010,7 +1006,7 @@ def test_publish_to_csdn_passes_create_missing_columns_flag(driver, tmp_path, sa
     the _set_categories call site in csdn_publisher.py — the CLI integration test covers
     the full chain, but this test pins the boundary at publish_to_csdn specifically.
     """
-    from unittest.mock import MagicMock, patch
+    from unittest.mock import patch
 
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
