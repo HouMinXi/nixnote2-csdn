@@ -244,11 +244,26 @@ def _paste_content(
 def _set_title(driver: webdriver.Chrome, csdn_cfg: dict, title: str) -> None:
     """Set CSDN article title from NoteData.title (D-01b).
 
-    Clears existing title input before sending the note title string.
-    All selector lookups go through find()  -  never driver.find_element() (ROBU-01).
+    Uses EC.element_to_be_clickable (not the default EC.presence_of_element_located)
+    because _paste_content() triggers a Vue rerender that can leave the title input
+    temporarily covered by an overlay, causing clear() to raise
+    ElementNotInteractableException. JS click bypasses the overlay; dispatchEvent
+    notifies Vue's v-model so its reactive state is reset before send_keys types
+    the new title.
     """
-    title_el = find(driver, csdn_cfg["title_input"], selector_key="title_input")
-    title_el.clear()
+    title_el = find(
+        driver,
+        csdn_cfg["title_input"],
+        condition=EC.element_to_be_clickable,
+        selector_key="title_input",
+    )
+    driver.execute_script("arguments[0].scrollIntoView(true)", title_el)
+    driver.execute_script("arguments[0].click()", title_el)
+    driver.execute_script(
+        "arguments[0].value = '';"
+        " arguments[0].dispatchEvent(new Event('input', {bubbles: true}));",
+        title_el,
+    )
     title_el.send_keys(title)
     time.sleep(1)
 
