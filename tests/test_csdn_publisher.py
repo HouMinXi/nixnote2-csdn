@@ -215,7 +215,7 @@ def test_publish_opens_new_tab(driver, tmp_path, sample_note, sample_markdown_re
 
 
 def test_publish_sets_title(driver, tmp_path, sample_note, sample_markdown_result):
-    """publish_to_csdn() calls find(driver, title_input_selector) then send_keys(note.title)."""
+    """publish_to_csdn() sets article title via JS on title_input (not send_keys)."""
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
          patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
@@ -234,8 +234,10 @@ def test_publish_sets_title(driver, tmp_path, sample_note, sample_markdown_resul
     # title_input selector must have been passed to find()
     find_selectors = [call_args[0][1] for call_args in mock_find.call_args_list]
     assert MINIMAL_CONFIG["platforms"]["csdn"]["title_input"] in find_selectors
-    # send_keys called on the returned element with the note title
-    mock_find.return_value.send_keys.assert_any_call(sample_note.title)
+    # Title is set via JS value assignment (not send_keys) -- verify execute_script
+    # was called with the note title as the second argument (arguments[1])
+    script_call_strs = [str(c) for c in driver.execute_script.call_args_list]
+    assert any(sample_note.title in s for s in script_call_strs)
 
 
 def test_publish_pastes_cdnurl_markdown(driver, tmp_path, sample_note, sample_markdown_result):

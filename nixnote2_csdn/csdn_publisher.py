@@ -244,22 +244,19 @@ def _paste_content(
 def _set_title(driver: webdriver.Chrome, csdn_cfg: dict, title: str) -> None:
     """Set CSDN article title from NoteData.title (D-01b).
 
-    Uses the default EC.presence_of_element_located (not EC.element_to_be_clickable)
-    because after _paste_content() the editor may be processing large content,
-    temporarily making the title input appear not clickable for 10+ seconds.
-    Presence check finds the element in the DOM reliably; JS click then bypasses
-    any Vue overlay that would block clear(); dispatchEvent resets Vue v-model
-    before send_keys types the title.
+    Uses JS value assignment + dispatchEvent instead of Selenium clear()/send_keys()
+    because after _paste_content() Chrome's native interactability checks fail for
+    the title input (ElementNotInteractableException on both clear() and send_keys()).
+    JS bypasses these checks; dispatchEvent notifies Vue's v-model of the new value.
     """
     title_el = find(driver, csdn_cfg["title_input"], selector_key="title_input")
     driver.execute_script("arguments[0].scrollIntoView(true)", title_el)
-    driver.execute_script("arguments[0].click()", title_el)
     driver.execute_script(
-        "arguments[0].value = '';"
+        "arguments[0].value = arguments[1];"
         " arguments[0].dispatchEvent(new Event('input', {bubbles: true}));",
         title_el,
+        title,
     )
-    title_el.send_keys(title)
     time.sleep(1)
 
 
