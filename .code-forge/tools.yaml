@@ -1,0 +1,16 @@
+tools:
+  ruff:
+    command: ruff
+    args: ['check', '--output-format', 'sarif']
+    output_format: sarif
+    file_patterns: ['*.py']
+    required: true
+    timeout: 60
+
+  semgrep:
+    command: semgrep
+    args: ['--config', 'auto', '--sarif', '--metrics', 'off', '--quiet']
+    output_format: sarif
+    file_patterns: ['*.py']
+    required: false
+    timeout: 120
