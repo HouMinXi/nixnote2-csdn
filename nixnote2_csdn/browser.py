@@ -7,7 +7,8 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Generator
+from collections.abc import Callable
+from typing import Any, Generator
 
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
@@ -291,18 +292,17 @@ def find(
     selector: str,
     timeout: int = 10,
     selector_key: str = "",
+    condition: Callable[[tuple[str, str]], Any] = EC.presence_of_element_located,
 ) -> WebElement:
     """Find an element by XPath with explicit wait.
 
     Callers pass the XPath selector from the config dict  -  never write XPath
     strings at call sites (ROBU-01: all selectors live in config.yaml).
 
-    PHASE 4 LIMITATION (review concern  -  Claude Sonnet, LOW):
-    Uses EC.presence_of_element_located which checks DOM presence only.
-    Hidden or detached elements that are present in the DOM but not interactable
-    will cause ElementNotInteractableException when Phase 4 code calls .click() or
-    .send_keys() on the returned element. If this occurs, switch the condition to
-    EC.element_to_be_clickable for interactive elements.
+    The default condition (EC.presence_of_element_located) checks DOM presence
+    only. Pass EC.element_to_be_clickable for interactive elements that may be
+    covered by an overlay immediately after a DOM mutation (e.g. a Vue rerender
+    triggered by a paste operation).
 
     Args:
         driver: Active Selenium Chrome WebDriver.
@@ -312,9 +312,13 @@ def find(
             Used in SelectorError messages so callers see which config.yaml field
             needs updating. Defaults to "" for backward compatibility with existing
             callers that do not pass a key.
+        condition: Selenium expected-condition constructor to apply. Receives
+            (By.XPATH, selector) as its argument. Defaults to
+            EC.presence_of_element_located. Pass EC.element_to_be_clickable for
+            elements that must be interactable before use.
 
     Returns:
-        WebElement once found in DOM (not necessarily interactable).
+        WebElement once the condition is met.
 
     Raises:
         SelectorError: Element not found within timeout. Wraps the original
@@ -324,7 +328,7 @@ def find(
     """
     try:
         return WebDriverWait(driver, timeout).until(
-            EC.presence_of_element_located((By.XPATH, selector))
+            condition((By.XPATH, selector))
         )
     except TimeoutException as exc:
         raise SelectorError(selector_key, selector) from exc

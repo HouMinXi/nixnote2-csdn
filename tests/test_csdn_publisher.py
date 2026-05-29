@@ -480,7 +480,7 @@ def test_publish_draft_save_timeout_raises_draft_save_error(driver, tmp_path, sa
     """
     draft_btn_selector = MINIMAL_CONFIG["platforms"]["csdn"]["save_as_draft_btn"]
 
-    def find_side_effect(drv, selector, timeout=10, selector_key=""):
+    def find_side_effect(drv, selector, timeout=10, selector_key="", condition=None):
         if selector == draft_btn_selector:
             raise SelectorError("save_as_draft_btn", selector)
         return MagicMock()
@@ -505,7 +505,7 @@ def test_draft_save_error_contains_selector_message(driver, tmp_path, sample_not
     """DraftSaveError message includes the SelectorError text (config.yaml pointer visible) (STAB-02)."""
     draft_btn_selector = MINIMAL_CONFIG["platforms"]["csdn"]["save_as_draft_btn"]
 
-    def find_side_effect(drv, selector, timeout=10, selector_key=""):
+    def find_side_effect(drv, selector, timeout=10, selector_key="", condition=None):
         if selector == draft_btn_selector:
             raise SelectorError("save_as_draft_btn", selector)
         return MagicMock()
@@ -536,7 +536,7 @@ def test_publish_exception_closes_editor_tab(driver, tmp_path, sample_note, samp
     origin_handle = "origin-window-handle"
     driver.current_window_handle = origin_handle
 
-    def find_side_effect(drv, selector, timeout=10, selector_key=""):
+    def find_side_effect(drv, selector, timeout=10, selector_key="", condition=None):
         # Fail on the first real editor selector to simulate a mid-pipeline abort
         if selector == MINIMAL_CONFIG["platforms"]["csdn"]["title_input"]:
             raise SelectorError("title_input", selector)
@@ -565,7 +565,7 @@ def test_publish_exception_restores_origin_even_if_close_raises(driver, tmp_path
     driver.current_window_handle = origin_handle
     driver.close.side_effect = Exception("tab already gone")
 
-    def find_side_effect(drv, selector, timeout=10, selector_key=""):
+    def find_side_effect(drv, selector, timeout=10, selector_key="", condition=None):
         if selector == MINIMAL_CONFIG["platforms"]["csdn"]["title_input"]:
             raise SelectorError("title_input", selector)
         return MagicMock()
