@@ -119,6 +119,8 @@ def _create_driver(browser: BrowserConfig) -> webdriver.Chrome:
     """
     options = webdriver.ChromeOptions()
     options.page_load_strategy = "normal"  # matches blog-auto-publishing-tools open_all.py
+    options.add_argument("--disable-gpu")           # avoid AMD amdgpu renderer crash
+    options.add_argument("--disable-dev-shm-usage")  # defensive: bypass /dev/shm renderer path
 
     # Guard: Service("") raises FileNotFoundError - use None to trigger Selenium Manager (Pitfall 2)
     service = webdriver.chrome.service.Service(browser.service_location) if browser.service_location else None

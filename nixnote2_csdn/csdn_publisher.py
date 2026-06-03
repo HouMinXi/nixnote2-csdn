@@ -1,12 +1,10 @@
 """CSDN end-to-end note publishing (PUBL-01, PUBL-04).
 
 This module does NOT implement CLI (Phase 8), does NOT publish to Juejin/Zhihu.
-It does NOT call driver.quit().
-It calls driver.close() ONLY on the editor tab it opens, and ONLY when an
-exception aborts the pipeline  -  the origin tab is restored via switch_to.window().
-It does NOT call driver.get() after opening the editor tab  -  Phase 5 owns
-all navigation and sub-functions must not navigate independently.
-Always call check_login() BEFORE driver.switch_to.new_window() (Pitfall 4).
+It does NOT call driver.quit() or driver.close().
+check_login() navigates to the editor URL and leaves the driver on the editor page.
+publish_to_csdn() reuses that tab directly; no second navigation or new tab is opened.
+Sub-functions must not call driver.get() independently -- Phase 5 owns all navigation.
 
 Single-user assumption: config.yaml XPath selectors are written by the owner;
 XPath injection has no practical attack surface in a local single-user tool
@@ -111,20 +109,17 @@ def publish_to_csdn(
     # the DB connection is closed but NoteData is a dataclass and local_paths are written disk files.
     _log.info("Publishing note LID=%s: %s", lid, note.title)
 
-    # D-05a step 4: check login BEFORE opening new tab (Pitfall 4: check_login
-    # calls driver.get() which navigates away from the current page  -  must happen
-    # before switch_to.new_window() or the editor tab would lose its URL)
+    # D-05a step 4: check login.  check_login navigates to csdn_cfg["site"]
+    # and waits for the title input (login_indicator == title_input for CSDN),
+    # leaving the driver on the ready editor page.  No second navigation needed.
     if not check_login(driver, "csdn", config):
         raise NotLoggedInError("csdn")
 
-    # D-05a steps 5-6: open new editor tab, navigate to CSDN editor
-    # Save origin handle so we can restore it if the pipeline aborts mid-way.
-    _origin_handle = driver.current_window_handle
-    driver.switch_to.new_window("tab")
+    # D-05a steps 5-6 (revised): reuse the editor tab from check_login.
+    # check_login already confirmed the editor is loaded and ready; opening a
+    # second tab and navigating again is unnecessary and shows a duplicate editor.
     try:
-        driver.get(csdn_cfg["site"])
-
-        # D-05a step 7: wait for editor to load  -  title input confirms editor is ready
+        # D-05a step 7: editor already ready; re-find title_input for safety
         find(driver, csdn_cfg["title_input"], selector_key="title_input")
 
         # D-05a step 8: upload images to CSDN CDN (Phase 4  -  does NOT call driver.get())
@@ -169,20 +164,12 @@ def publish_to_csdn(
         failed_images = [Path(s.md_ref.split("(", 1)[-1].rstrip(")")).name for s in upload_result.failed]
         return PublishResult(draft_url=draft_url, title=note.title, failed_images=failed_images)
     except Exception:
-        # Pipeline aborted  -  dismiss any open overlay, close the editor tab we opened,
-        # and switch back to the origin window so the session stays reusable.
+        # Pipeline aborted  -  dismiss any open overlay so the session stays
+        # reusable for the next call.  No tab to close: we publish in the tab
+        # that check_login opened, so there is no separate editor tab to tear down.
         # driver.quit() is never called (debug session must persist across calls).
-        # Each cleanup step is independent: a failure in one must not skip the rest.
         try:
             ActionChains(driver).send_keys(Keys.ESCAPE).perform()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            driver.close()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            driver.switch_to.window(_origin_handle)
         except Exception:  # noqa: BLE001
             pass
         raise
@@ -263,9 +250,11 @@ def _set_title(driver: webdriver.Chrome, csdn_cfg: dict, title: str) -> None:
 def _set_tags(driver: webdriver.Chrome, csdn_cfg: dict, tags: list[str]) -> None:
     """Set article tags from NoteData.tags (D-01c).
 
-    No-op if tags list is empty  -  tag dialog is not opened.
-    Each tag is typed into the autocomplete input followed by Enter.
+    Reads existing tag texts from the metadata panel and only adds tags from
+    note.tags that are not yet present.  This preserves tags the user set
+    manually in CSDN.  No-op if tags list is empty or all tags already exist.
 
+    Each tag is typed into the autocomplete input followed by Enter.
     The input element is re-found each iteration: Vue may re-render it after
     each tag is confirmed (stale element reference otherwise). clear() before
     each tag prevents concatenation when ENTER takes >1s to clear the input.
@@ -273,9 +262,22 @@ def _set_tags(driver: webdriver.Chrome, csdn_cfg: dict, tags: list[str]) -> None
     """
     if not tags:
         return
+
+    # Read already-present tag texts so we only add what is missing.
+    # This preserves tags the user set manually in CSDN while still adding
+    # tags from note.tags that are not yet present.
+    existing_els = driver.find_elements(
+        By.XPATH,
+        "//div[@class='mark_selection_title_el_tag']//span[contains(@class,'el-tag')]",
+    )
+    existing = {el.text.strip() for el in existing_els}
+    tags_to_add = [t for t in tags if t not in existing]
+
+    if not tags_to_add:
+        return
     find(driver, csdn_cfg["add_tag_btn"], selector_key="add_tag_btn").click()
     time.sleep(1)
-    for tag in tags:
+    for tag in tags_to_add:
         tag_input = find(driver, csdn_cfg["tags_input"], selector_key="tags_input")
         tag_input.clear()
         tag_input.send_keys(tag)

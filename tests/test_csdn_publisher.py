@@ -160,24 +160,12 @@ def test_publish_not_logged_in_raises(driver, tmp_path, sample_note, sample_mark
 
 
 def test_publish_no_driver_get_before_check_login(driver, tmp_path, sample_note, sample_markdown_result):
-    """check_login() is called BEFORE driver.switch_to.new_window() — never after tab opens."""
-    call_order = []
-
-    def record_check_login(*args, **kwargs):
-        call_order.append("check_login")
-        return True
-
-
-    def record_new_window(kind):
-        call_order.append("new_window")
-
-    driver.switch_to.new_window = record_new_window
-
+    """check_login() is called and no new tab is opened -- publish reuses the editor tab."""
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
          patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
          patch("nixnote2_csdn.csdn_publisher.materialize_images", return_value={}), \
-         patch("nixnote2_csdn.csdn_publisher.check_login", side_effect=record_check_login), \
+         patch("nixnote2_csdn.csdn_publisher.check_login", return_value=True) as mock_login, \
          patch("nixnote2_csdn.csdn_publisher.upload_images",
                return_value=UploadResult(replacements={}, failed=[])), \
          patch("nixnote2_csdn.csdn_publisher.apply_cdn_urls", return_value=""), \
@@ -188,11 +176,12 @@ def test_publish_no_driver_get_before_check_login(driver, tmp_path, sample_note,
         driver.current_url = "https://editor.csdn.net/md/?articleId=99"
         publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
-    assert call_order.index("check_login") < call_order.index("new_window")
+    mock_login.assert_called_once()
+    driver.switch_to.new_window.assert_not_called()
 
 
 def test_publish_opens_new_tab(driver, tmp_path, sample_note, sample_markdown_result):
-    """publish_to_csdn() calls driver.switch_to.new_window('tab') once."""
+    """publish_to_csdn() reuses the editor tab from check_login -- no new tab is opened."""
     with patch("nixnote2_csdn.csdn_publisher.open_nixnote_db"), \
          patch("nixnote2_csdn.csdn_publisher.get_note_by_lid", return_value=sample_note), \
          patch("nixnote2_csdn.csdn_publisher.convert_enml", return_value=sample_markdown_result), \
@@ -208,7 +197,7 @@ def test_publish_opens_new_tab(driver, tmp_path, sample_note, sample_markdown_re
         driver.current_url = "https://editor.csdn.net/md/?articleId=99"
         publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
-    driver.switch_to.new_window.assert_called_once_with("tab")
+    driver.switch_to.new_window.assert_not_called()
 
 
 def test_publish_sets_title(driver, tmp_path, sample_note, sample_markdown_result):
@@ -530,7 +519,7 @@ def test_draft_save_error_contains_selector_message(driver, tmp_path, sample_not
 
 
 def test_publish_exception_closes_editor_tab(driver, tmp_path, sample_note, sample_markdown_result):
-    """On pipeline failure, driver.close() + switch_to.window(origin) called; exception re-raised."""
+    """On pipeline failure, only ESCAPE is sent -- driver.close() is NOT called; exception re-raised."""
     origin_handle = "origin-window-handle"
     driver.current_window_handle = origin_handle
 
@@ -552,17 +541,13 @@ def test_publish_exception_closes_editor_tab(driver, tmp_path, sample_note, samp
         with pytest.raises(SelectorError):
             publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
-    # Editor tab must be closed and origin window restored
-    driver.close.assert_called_once()
-    driver.switch_to.window.assert_called_with(origin_handle)
+    # No tab to close -- exception handler only sends ESCAPE to dismiss overlays
+    driver.close.assert_not_called()
+    driver.switch_to.window.assert_not_called()
 
 
-def test_publish_exception_restores_origin_even_if_close_raises(driver, tmp_path, sample_note, sample_markdown_result):
-    """switch_to.window(origin) is called even when driver.close() itself raises."""
-    origin_handle = "origin-window-handle"
-    driver.current_window_handle = origin_handle
-    driver.close.side_effect = Exception("tab already gone")
-
+def test_publish_exception_only_sends_escape(driver, tmp_path, sample_note, sample_markdown_result):
+    """On pipeline failure, only ESCAPE is sent -- no tab close or window switch occurs."""
     def find_side_effect(drv, selector, timeout=10, selector_key="", condition=None):
         if selector == MINIMAL_CONFIG["platforms"]["csdn"]["title_input"]:
             raise SelectorError("title_input", selector)
@@ -580,8 +565,9 @@ def test_publish_exception_restores_origin_even_if_close_raises(driver, tmp_path
         with pytest.raises(SelectorError):
             publish_to_csdn("42", driver, MINIMAL_CONFIG, tmp_path / "db.db", tmp_path)
 
-    # switch_to.window must still be called even though close() raised
-    driver.switch_to.window.assert_called_with(origin_handle)
+    driver.close.assert_not_called()
+    driver.switch_to.window.assert_not_called()
+    mock_actions.send_keys.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
